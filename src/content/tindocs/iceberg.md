@@ -1,5 +1,5 @@
 ---
-checked: 0.8.6
+checked: 0.16.0
 ---
 
 ## What it's for
@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add iceberg-mojo    # brings avro, parquet-full, objectstore, sqlite, postgres, roaring, threads and the codec tins
 ```
 
@@ -68,11 +68,12 @@ def main() raises:
 
 Import from the submodules, as below. `iceberg` itself re-exports most names except the catalogs (`Table` is the one catalog type it has). The README's API table lists every module.
 
-**Catalogs.** Three exist, and all three create, load and commit tables:
+**Catalogs.** Four exist, and all four create, load and commit tables:
 
 - `FilesystemCatalog.local(var warehouse: String) -> Self`: tables at `<warehouse>/<ns>/<table>`, committed by writing a new `metadata.json`. `create_table(self, namespace: String, name: String, schema: Schema, spec: PartitionSpec = PartitionSpec.unpartitioned(), var properties: Dict[String, String] = Dict[String, String](), format_version: Int = 2) raises -> Table`, plus `load_table`, `table_exists`, `list_tables`, `list_namespaces` and `drop_table`.
 - `RestCatalog(var uri: String)` or `RestCatalog(var config: RestCatalogConfig, var io: FileIO)` (in `iceberg.catalog.rest`): an Iceberg REST server over HTTPS. Set `config.with_token(...)`, `config.with_warehouse(...)` and `config.vend_credentials = True` as needed, then `connect(mut self) raises`. It has `load_table`, `list_tables`, `create_table`, and writes by name: `append(mut self, namespace: String, table: String, batches: List[RecordBatch], retries: Int = 4) raises -> Table`, `delete_where`, `overwrite`, `dynamic_partition_overwrite` and `update_schema`.
 - `SqlCatalog.local(var name: String, uri: String, var warehouse: String) raises -> Self` (in `iceberg.catalog.sql`): PyIceberg's `SqlCatalog` tables, on SQLite (`sqlite:///catalog.db`) or PostgreSQL (`postgresql://user@host/db`), picked by the URI. Same write methods as `RestCatalog`, plus namespaces with properties and `rename_table`.
+- `GlueCatalog.from_properties(var name: String, properties: Dict[String, String]) raises -> Self` (in `iceberg.catalog.glue`): the AWS Glue Data Catalog. It is tested against a local mock, not against AWS.
 
 **`Table`** (`iceberg.catalog.filesystem`): a loaded table and its `FileIO`.
 
@@ -92,14 +93,15 @@ Import from the submodules, as below. `iceberg` itself re-exports most names exc
 - `count(self, options: ScanOptions = ScanOptions()) raises -> Int64`: answered from manifest record counts where it can be.
 - `plan_files(self) raises -> List[FileScanTask]`: the data files and delete files a read would open.
 
-**`ScanOptions`** (`iceberg.read`): `num_workers` (1 by default, 0 for one per core), `limit`, `prune`, `batch_size` and `split_size`.
+**`ScanOptions`** (`iceberg.read`): `num_workers` (1 by default, 0 for one per core), `limit`, `prune`, `probe` (see [Bloom filters](#bloom-filters)), `batch_size` and `split_size`.
 
 **Building batches** (`iceberg.batch`): `ColumnBuilder.of(schema: Schema, field_id: Int) raises -> Self`, `add(mut self, var value: Datum)`, `add_null`, then `batch_of(columns: List[ColumnBuilder]) raises -> RecordBatch`. `NestedBuilder` takes one JSON value per row for struct, list and map columns.
 
-**Schema evolution** (`iceberg.update_schema`), new in 0.8.6: `UpdateSchema()` records changes, applied to the current schema at commit time (a lost race re-applies them).
+**Schema evolution** (`iceberg.update_schema`): `UpdateSchema()` records changes, applied to the current schema at commit time (a lost race re-applies them).
 
 - `add_column(mut self, name: String, type: String, doc: String = String("")) raises`: an optional column; `type` is a primitive (`long`, `decimal(10, 2)`) or a struct, list or map in JSON.
 - `add_nested_column(mut self, parent: String, name: String, type: String, doc: String = String("")) raises`: into a struct, a list's element or a map's value.
+- `delete_column`, `move_first`, `move_before` and `move_after`, at any depth.
 - `rename_column(mut self, path: String, new_name: String) raises`, `make_column_optional(mut self, path: String)`.
 - `update_column_type(mut self, path: String, new_type: String) raises`: `int` to `long`, `float` to `double`, or a wider decimal.
 - `union_by_name(mut self, schema: Schema)`: merge another schema in by name; a type difference raises.
@@ -108,14 +110,40 @@ Import from the submodules, as below. `iceberg` itself re-exports most names exc
 
 **Filters** are a JSON S-expression: `["and", [">", "id", 2], ["=", "region", "eu"]]`, with `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not-in`, `is-null`, `not-null`, `is-nan`, `starts-with`, `and`, `or`, `not`, `true` and `false`. Literals are typed against the column.
 
+## Bloom filters
+
+New in 0.16.0. An `=` or `in` filter on an id rarely gets help from min/max: ids are scattered, so nearly every row group's range covers the value. A scan now also looks in the row group's Parquet bloom filter, or in its dictionary when every data page is certainly dictionary-encoded, and skips the row group when the value isn't there. It fetches a filter only where that can save more than it costs. `ScanOptions.probe = False` turns this off; the rows are the same either way.
+
+Writing filters is off by default. Turn it on per column with Iceberg's own table properties, using the column's full dotted name (`id`, `user.email`, `tags.element`):
+
+| property | default | |
+|---|---|---|
+| `write.parquet.bloom-filter-enabled.column.<name>` | unset | `true` writes a filter for the column in every row group of new data files |
+| `write.parquet.bloom-filter-fpp.column.<name>` | 0.01 | the false-positive rate |
+| `write.parquet.bloom-filter-ndv.column.<name>` | unset | distinct values to size for; unset, the row group's own |
+| `write.parquet.bloom-filter-max-bytes` | 1048576 | the largest filter; past it the false-positive rate rises |
+
+- Columns of type `boolean` have no filters, and a `decimal` gets one only at precision 37 or 38: Iceberg Java would misread the others.
+- DuckDB before 2.0 loses rows when it filters a `binary` column that has a bloom filter, whoever wrote the file. Leave the filter off those columns if an older DuckDB reads the table.
+
+0.16.0 also stops fetching row groups that statistics already ruled out, and fixes a filter on a time or timestamp column that dropped matching rows from files storing another unit, such as milliseconds under a microsecond column.
+
+## On main, not released yet
+
+These are merged in [the repository](https://github.com/magmalake/iceberg.mojo) and will be in the release after 0.16.0. `pixi shelf add iceberg-mojo` doesn't have them yet.
+
+- **OAuth2 login for the REST catalog.** `config.with_credential("client-id:client-secret", scope="...")` logs in and renews the token before it expires; `config.apply_properties` takes the same settings under Iceberg Java's names (`credential`, `scope`, `oauth2-server-uri` and the rest). Commits use a table's own token when the server sends one. It is tested against a mock server, not a real identity provider.
+- **View metadata files.** `iceberg.view` reads, validates and writes them, with each version's SQL per dialect. No catalog can create, load or list views yet.
+- **The SQL catalog leaves views alone.** Views that Java's `JdbcCatalog` or newer PyIceberg keep in the same database are no longer listed, dropped or renamed as if they were tables.
+- **`GlueCatalog.drop_table` refuses a table that isn't Iceberg.** In 0.16.0 and earlier it deletes the table's Glue entry.
+
 ## Errors and limits
 
 - Errors start with `iceberg: `, such as `iceberg: table '<location>' already exists` or `iceberg: the schema has no field 'x'`. A REST error reads `iceberg: <operation> failed with 409 (conflict): <the server's message>`.
 - Commits are optimistic: a writer that loses a race reloads and retries, four times by default, then raises. A REST commit that fails with a 5xx and can't be confirmed raises `iceberg: CommitStateUnknown ...`: it may have landed, so reload before retrying.
 - A filesystem catalog over an object store isn't safe with two writers (S3 has no atomic create-if-absent). Use a REST catalog or the SQL catalog on PostgreSQL. The SQL catalog on SQLite is for local development and PyIceberg parity.
 - Reads cover format v1 to v3; writes cover v2 and v3. Data files must be Parquet; ORC and Avro data files are refused.
-- Schema changes are additive: added columns are optional, and you can't delete or move a column. Partition specs are fixed at `create_table`.
-- Not implemented: compaction (`rewrite_manifests`, `rewrite_data_files`), encryption, predicates inside list or map elements (`tags.element = 'x'` is refused), REST remote signing, and equality deletes on partitioned or v3 tables.
+- Not implemented: compaction (`rewrite_manifests`, `rewrite_data_files`), encryption, views in a catalog, predicates inside list or map elements (`tags.element = 'x'` is refused), REST remote signing, and equality deletes on partitioned or v3 tables.
 - `write.parquet.row-group-size-bytes` is ignored; use `write.parquet.row-group-size-rows`.
 
 ## Tests

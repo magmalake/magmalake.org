@@ -28,13 +28,13 @@ const { tins, slugOf, statusOf } = await import(join(SITE, "src", "data", "tins.
 const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 1 << 28, ...opts });
 
-/** The commit mojoshelf published `t.version` from, or the default branch's
- * head for a tin that isn't published yet. */
-function revOf(t) {
+/** The commit mojoshelf published `t.version` from, or its newest version when
+ * `newest` is set; the default branch's head for a tin that isn't published yet. */
+function revOf(t, newest = false) {
   if (statusOf(t) === "shelf") {
     const info = run("pixi", ["shelf", "info", t.pkg]);
-    const line = info.split("\n").find((l) => l.trim().startsWith(`${t.version} (`));
-    if (!line) throw new Error(`${t.pkg} ${t.version} is not in \`pixi shelf info\``);
+    const line = info.split("\n").find((l) => (newest ? /^\d\S* \([0-9a-f]+\) published/.test(l.trim()) : l.trim().startsWith(`${t.version} (`)));
+    if (!line) throw new Error(`${t.pkg} ${newest ? "has no version" : `${t.version} is not`} in \`pixi shelf info\``);
     return line.trim().split(/[()]/)[1];
   }
   return "HEAD";
@@ -82,6 +82,9 @@ const EXTRA = {
   threads: { include: ["compat"] },
   json_mlake: { drop: ["json/gpu"] },
 };
+
+/** Tins with no page on this site that others import. */
+const UNLISTED = [{ name: "evloop", pkg: "evloop-mojo", repo: "https://github.com/magmalake/evloop.mojo" }];
 
 const SKIP = new Set(["tests", "test", "bench", "benches", "benchmarks", "examples", "fuzz", "scripts", "tools", "docs", "shelf", ".pixi", "build"]);
 
@@ -194,13 +197,14 @@ const wanted = process.argv.slice(2);
 const selected = tins.filter((t) => statusOf(t) !== "planned" && (wanted.length === 0 || wanted.includes(slugOf(t))));
 const mojoVersion = run("pixi", ["run", "--manifest-path", join(TOOL, "pixi.toml"), "mojo", "--version"]).trim();
 
-// Every tin's source, so each one's imports of its siblings resolve. A
-// sibling is taken at its own published commit, not at whatever revision the
-// tin pins; for `mojo doc`, which only needs the declarations, that is close
-// enough, and it means one checkout per tin.
+// Every tin's source, so each one's imports of its siblings resolve. The
+// selected tins are taken at their version in tins.ts, and the rest at their
+// newest published one, not at whatever revision the tin pins; for `mojo doc`,
+// which only needs the declarations, that is close enough, and it means one
+// checkout per tin.
 const sources = new Map();
-for (const t of tins.filter((t) => statusOf(t) !== "planned")) {
-  const rev = revOf(t);
+for (const t of [...tins.filter((t) => statusOf(t) !== "planned"), ...UNLISTED]) {
+  const rev = revOf(t, !selected.includes(t));
   const sha = fetchSource(t, rev);
   const root = join(CACHE, "src", slugOf(t));
   let pkg;
@@ -212,7 +216,7 @@ for (const t of tins.filter((t) => statusOf(t) !== "planned")) {
   }
   dropPrograms(join(root, pkg));
   sources.set(t, { sha, root, pkg });
-  console.error(`fetched ${t.name} ${t.version} @ ${sha.slice(0, 12)}`);
+  console.error(`fetched ${t.name} ${selected.includes(t) ? t.version : "(newest)"} @ ${sha.slice(0, 12)}`);
 }
 const includes = [
   ...new Set(

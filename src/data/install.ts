@@ -13,11 +13,14 @@ import commits from "./tincommits.json";
  * mojoshelf or `pixi shelf` links. */
 export const MOJOSHELF_INSTALL = "https://mojoshelf.org/getting-started";
 
-/** What a new project needs before any tin, with or without mojoshelf. */
-export const PREREQS = [
+/** The compiler for a tin whose entry in tins.ts names none. */
+export const DEFAULT_MOJO = "1.2.0";
+
+/** What a new project needs before a tin, with or without mojoshelf. */
+export const prereqsOf = (t: Tin): string[] => [
   "pixi init app -c https://conda.modular.com/max -c conda-forge && cd app",
   `sed -i.bak 's/^\\[workspace\\]/[workspace]\\npreview = ["pixi-build"]/' pixi.toml`,
-  `pixi add "mojo-compiler==1.2.0"`,
+  `pixi add "mojo-compiler==${t.mojo ?? DEFAULT_MOJO}"`,
 ];
 
 /** Why the plain route can go wrong, as shell comments above its command. */
@@ -61,7 +64,7 @@ export function installTabs(id: string, shelf: string): Tab[] {
   const t = tinByPkg(pkg);
   if (!t) throw new Error(`\`pixi shelf add ${pkg}\`: no such tin in tins.ts`);
   const before = lines.slice(0, at);
-  const prereqs = before.some((l) => l.startsWith("pixi init")) ? [] : PREREQS;
+  const prereqs = before.some((l) => l.startsWith("pixi init")) ? [] : prereqsOf(t);
   const plain = [...prereqs, ...before, ...PLAIN_CAVEAT, plainAddOf(t), ...lines.slice(at + 1)];
   return [
     { id: `${id}-shelf`, label: "mojoshelf", code: shelf, note: SHELF_NOTE },

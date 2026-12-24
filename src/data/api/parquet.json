@@ -1,10 +1,10 @@
 {
  "tin": "parquet",
- "version": "0.13.0",
- "rev": "5d265f9004fdad1522b80c8770c8a7a7f5f9f089",
+ "version": "0.17.0",
+ "rev": "bf775cfb8e51f6757d41e5b71890c5523da272e4",
  "package": "parquet",
  "path": "src/parquet",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`parquet.mojo` — Apache Parquet in pure Mojo.",
  "description": "Part of magmalake: data lake building blocks in Mojo.\n\n```mojo\nfrom parquet import ParquetReader\n\nvar r = ParquetReader.open(\"part-0.parquet\")\nvar t = r.read_table()\nfor i in range(t.num_columns()):\n    print(t.name(i), String(t.type(i)))\n```\n\nThe Arrow side — `ArrayData`, `ArrayArena`, `RecordBatch` and the C Data\nInterface — is `arrow-mlake.mojo`, and is re-exported here so that\n`from parquet.arrow import ArrayData` and `from parquet import RecordBatch`\nkeep resolving. Metadata comes from `thrift.mojo`, page CRC32s from\n`hashes.mojo`, Snappy from `snappy.mojo` and the DEFLATE half of GZIP from\n`deflate.mojo` — all pure Mojo and all consumed by source path. `ZSTD` and\n`LZ4` need `parquet_full`, which pulls in the two FFI tins.",
  "modules": [
@@ -28,11 +28,6 @@
      ]
     }
    ]
-  },
-  {
-   "path": "parquet.arrow",
-   "summary": "Compatibility re-export. The Arrow layer lives in `arrow-mlake.mojo` now.",
-   "description": "`ArrayData`, `ArrayArena` and `ArrowType` are Arrow's memory layout, not\nParquet's; they lived here only because this is where they were first needed.\nThey moved to [arrow-mlake.mojo](https://github.com/magmalake/arrow-mlake.mojo)\nwhen `lancedb.mojo` needed the same C Data Interface, since depending on\n`parquet-mojo` for it would have taken a binding with no tin dependencies at\nall to nine, three of them compression codecs it would never call.\n\nThis module exists so that `from parquet.arrow import ArrayData` keeps\nresolving for consumers written before the split. New code should import from\n`arrow_mlake.arrow` directly; this shim will go away when arrow-mlake itself is\nreplaced by [marrow](https://github.com/kszucs/marrow)."
   },
   {
    "path": "parquet.assemble",
@@ -406,47 +401,78 @@
   },
   {
    "path": "parquet.bloom",
-   "summary": "Split-block bloom filters — `might_contain` for equality predicates.",
-   "description": "Parquet's bloom filter is the \"split block\" design: the bit set is a sequence\nof 32-byte blocks of eight 32-bit words, a value picks one block from the top\n32 bits of its XXH64 hash, and eight salts turn the bottom 32 bits into one bit\nper word. A value is definitely absent if any of those eight bits is clear.\n\n```mojo\nvar bf = read_bloom_filter(Span(file_bytes), cm)\nif bf and not bf.value().might_contain_string(\"alice\"):\n    ...  # this row group cannot contain it\n```",
+   "summary": "Split-block bloom filters — `might_contain` for equality predicates, and the filters `ParquetWriter` writes.",
+   "description": "Parquet's bloom filter is the \"split block\" design: the bit set is a sequence\nof 32-byte blocks of eight 32-bit words, a value picks one block from the top\n32 bits of its XXH64 hash, and eight salts turn the bottom 32 bits into one bit\nper word. A value is definitely absent if any of those eight bits is clear.\n\n```mojo\nvar bf = read_bloom_filter(Span(file_bytes), cm)\nif bf and not bf.value().might_contain_string(\"alice\"):\n    ...  # this row group cannot contain it\n```\n\n`ParquetReader.bloom_filter(rg, leaf)` is the same read by row group and leaf.\nTo write filters, put a `BloomFilterOptions` per column in\n`WriterOptions.bloom_filters`.",
    "aliases": [
     {
      "name": "BLOOM_BLOCK_BYTES",
      "value": "32"
     },
     {
-     "name": "SALT0",
-     "value": "UInt32(1203114875)"
+     "name": "MAX_BLOOM_BYTES",
+     "value": "134217728",
+     "summary": "The largest bit set written: parquet-cpp refuses to read a larger one."
     },
     {
-     "name": "SALT1",
-     "value": "UInt32(1150766481)"
+     "name": "DEFAULT_BLOOM_FPP",
+     "value": "0.01"
     },
     {
-     "name": "SALT2",
-     "value": "UInt32(2284105051)"
-    },
-    {
-     "name": "SALT3",
-     "value": "UInt32(2729912477)"
-    },
-    {
-     "name": "SALT4",
-     "value": "UInt32(1884591559)"
-    },
-    {
-     "name": "SALT5",
-     "value": "UInt32(770785867)"
-    },
-    {
-     "name": "SALT6",
-     "value": "UInt32(2667333959)"
-    },
-    {
-     "name": "SALT7",
-     "value": "UInt32(1550580529)"
+     "name": "DEFAULT_BLOOM_MAX_BYTES",
+     "value": "1048576"
     }
    ],
    "structs": [
+    {
+     "name": "BloomFilterOptions",
+     "signature": "struct BloomFilterOptions",
+     "summary": "A bloom filter for `WriterOptions.bloom_filters` to write: which column, and how large the filter of each of its chunks may be.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "column",
+       "type": "String",
+       "summary": "The leaf's dotted path as the Parquet schema spells it: `id`, `address.city`, `tags.list.element`."
+      },
+      {
+       "name": "fpp",
+       "type": "Float64",
+       "summary": "The false-positive rate to size for, between 0 and 1."
+      },
+      {
+       "name": "ndv",
+       "type": "Int",
+       "summary": "Distinct values to size each chunk's filter for. `0`, the default, goes by the chunk itself: its filter is sized for the number of values and then shrunk to what the distinct ones among them need."
+      },
+      {
+       "name": "max_bytes",
+       "type": "Int",
+       "summary": "The largest bit set to write. A chunk that needs more gets this much and a higher false-positive rate."
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var column: String, *, fpp: Float64 = DEFAULT_BLOOM_FPP, ndv: Int = Int(0), max_bytes: Int = Int(1048576))"
+        }
+       ]
+      },
+      {
+       "name": "check",
+       "overloads": [
+        {
+         "signature": "def check(self)",
+         "summary": "Raise unless every setting is in its range."
+        }
+       ]
+      }
+     ]
+    },
     {
      "name": "BloomFilter",
      "signature": "struct BloomFilter",
@@ -483,10 +509,82 @@
        ]
       },
       {
+       "name": "sized",
+       "overloads": [
+        {
+         "signature": "def sized(num_bytes: Int) -> Self",
+         "summary": "An empty filter of `num_bytes`, a whole number of 32-byte blocks."
+        }
+       ]
+      },
+      {
+       "name": "is_empty",
+       "overloads": [
+        {
+         "signature": "def is_empty(self) -> Bool",
+         "summary": "Has no value been inserted? A chunk with values and such a filter was written by something that never filled it in: its answers mean nothing."
+        }
+       ]
+      },
+      {
        "name": "might_contain_hash",
        "overloads": [
         {
          "signature": "def might_contain_hash(self, hash: UInt64) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "insert_hash",
+       "overloads": [
+        {
+         "signature": "def insert_hash(mut self, hash: UInt64)",
+         "summary": "Add a value by its XXH64 hash. The filter must have a block."
+        }
+       ]
+      },
+      {
+       "name": "insert_bytes",
+       "overloads": [
+        {
+         "signature": "def insert_bytes(mut self, data: Span[UInt8])",
+         "summary": "Add a value by its PLAIN-encoded bytes (a byte array's without the length in front)."
+        }
+       ]
+      },
+      {
+       "name": "insert_all",
+       "overloads": [
+        {
+         "signature": "def insert_all(mut self, values: PhysBuffer)",
+         "summary": "Add every value of a decoded `INT32`, `INT64`, `FLOAT`, `DOUBLE`, `BYTE_ARRAY` or `FIXED_LEN_BYTE_ARRAY` column."
+        }
+       ]
+      },
+      {
+       "name": "false_positive_rate",
+       "overloads": [
+        {
+         "signature": "def false_positive_rate(self) -> Float64",
+         "summary": "The chance that a value never inserted passes, from the bits set: over all blocks, the mean chance of hitting one set bit in each word."
+        }
+       ]
+      },
+      {
+       "name": "shrink",
+       "overloads": [
+        {
+         "signature": "def shrink(mut self, fpp: Float64)",
+         "summary": "Halve the filter for as long as its false-positive rate stays within `fpp`. A filter sized for a chunk's value count ends up sized for its distinct values."
+        }
+       ]
+      },
+      {
+       "name": "serialize",
+       "overloads": [
+        {
+         "signature": "def serialize(self) -> List[UInt8]",
+         "summary": "The filter as a file stores it: a `BloomFilterHeader`, then the bit set."
         }
        ]
       },
@@ -552,6 +650,16 @@
    ],
    "functions": [
     {
+     "name": "bloom_filter_bytes",
+     "overloads": [
+      {
+       "signature": "def bloom_filter_bytes(ndv: Int, fpp: Float64, max_bytes: Int) -> Int",
+       "summary": "The bit set size for `ndv` distinct values at `fpp`, as parquet-mr and parquet-cpp size it: `-8 n / ln(1 - fpp^(1/8))` bits.",
+       "description": "Always a power of two, rounded up from that and down to `max_bytes`: the\nformat allows any number of blocks, but parquet-cpp reads no other sizes."
+      }
+     ]
+    },
+    {
      "name": "read_bloom_filter",
      "overloads": [
       {
@@ -559,18 +667,17 @@
        "summary": "Read the bloom filter of one column chunk, or `None` if it has none."
       }
      ]
+    },
+    {
+     "name": "parse_bloom_filter",
+     "overloads": [
+      {
+       "signature": "def parse_bloom_filter(data: Span[UInt8]) -> BloomFilter",
+       "summary": "The bloom filter `data` begins with. Bytes after it are ignored."
+      }
+     ]
     }
    ]
-  },
-  {
-   "path": "parquet.carrow",
-   "summary": "Compatibility re-export. The C Data Interface export lives in `arrow-mlake.mojo` now — see `parquet.arrow` for why.",
-   "description": "`from parquet.carrow import export_c` keeps resolving; new code should import\nfrom `arrow_mlake.carrow` directly."
-  },
-  {
-   "path": "parquet.carrow_import",
-   "summary": "Compatibility re-export. The C Data Interface import lives in `arrow-mlake.mojo` now — see `parquet.arrow` for why.",
-   "description": "`from parquet.carrow_import import import_c` keeps resolving; new code should\nimport from `arrow_mlake.carrow_import` directly."
   },
   {
    "path": "parquet.codec",
@@ -681,7 +788,7 @@
      "name": "sized_scratch",
      "overloads": [
       {
-       "signature": "def sized_scratch[origin: MutOrigin](ref[origin] scratch: List[UInt8], n: Int) -> Span[UInt8, origin]",
+       "signature": "def sized_scratch[origin: MutOrigin](ref[origin] scratch: List[UInt8], n: Int) -> Span[UInt8, origin_of(origin[\"element\"])]",
        "summary": "`scratch`, resized to exactly `n` bytes and ready to be written over.",
        "description": "Grows in place and never shrinks the allocation, which is what\n`Resize(uncompressed_len, /*shrink_to_fit=*/false)` buys parquet-cpp: after\nthe first page of a chunk, a page no larger than the biggest one so far\ncosts no allocation at all. The bytes are left uninitialised rather than\nzeroed — a decompressor writes every one of them, and a memset per page\nwould be most of what this commit is trying to remove."
       }
@@ -957,7 +1064,7 @@
        "name": "value_span",
        "overloads": [
         {
-         "signature": "def value_span(self, i: Int) -> Span[UInt8, origin_of(self.bytes)]",
+         "signature": "def value_span(self, i: Int) -> Span[UInt8, origin_of(self.bytes[\"element\"])]",
          "summary": "The bytes of value `i` — `PK_VAR` or `PK_FIXED` only."
         }
        ]
@@ -1350,7 +1457,7 @@
     },
     {
      "name": "FileBytes",
-     "value": "Span[UInt8, ImmUntrackedOrigin]",
+     "value": "Span[UInt8, ImmUnsafeUntrackedOrigin]",
      "summary": "How `ParquetReader` holds the file, whether or not it owns the bytes.",
      "description": "The origin is untracked because a borrowing reader has no lifetime relation\nthe compiler can express, and a real origin parameter here would infect every\ntype that holds a reader."
     }
@@ -1417,6 +1524,11 @@
        "name": "num_workers",
        "type": "Int",
        "summary": "How many OS threads turn file bytes into Arrow at once."
+      },
+      {
+       "name": "fetch_bloom_filters",
+       "type": "Bool",
+       "summary": "Whether `needed_byte_ranges` lists the projected chunks' bloom filters. Decoding never reads them: turn this off when nothing will probe them after the fetch."
       }
      ],
      "functions": [
@@ -1428,7 +1540,7 @@
          "summary": "Take ownership of the file bytes."
         },
         {
-         "signature": "def __init__(out self, *, unsafe_borrowing: Span[UInt8, ImmUntrackedOrigin])",
+         "signature": "def __init__(out self, *, unsafe_borrowing: FileBytes)",
          "summary": "Initialise every field over a buffer owned by someone else.",
          "description": "`from_span` is the public spelling. This exists so the owning\nconstructor can share it rather than keeping a second copy in sync."
         }
@@ -1528,7 +1640,8 @@
        "overloads": [
         {
          "signature": "def statistics(self, rg: Int, leaf: Int) -> TypedStats",
-         "summary": "The decoded statistics of one column chunk, empty if absent."
+         "summary": "The decoded statistics of one column chunk, empty if absent.",
+         "description": "A column inside a Variant group reports its null and distinct counts\nbut never a min/max: those would bound the encoded bytes, not any\nvalue the Variant holds."
         }
        ]
       },
@@ -1545,6 +1658,44 @@
        "overloads": [
         {
          "signature": "def column_index(self, rg: Int, leaf: Int) -> Optional[ColumnIndex]"
+        }
+       ]
+      },
+      {
+       "name": "bloom_filter_range",
+       "overloads": [
+        {
+         "signature": "def bloom_filter_range(self, rg: Int, leaf: Int) -> Optional[Tuple[Int, Int]]",
+         "summary": "The `(offset, length)` that holds a chunk's bloom filter, or `None` when it has none.",
+         "description": "`bloom_filter_length` is newer than bloom filters and older files lack\nit. Then the length is an upper bound: as far as the next thing the\nfooter says is in the file."
+        }
+       ]
+      },
+      {
+       "name": "bloom_filter",
+       "overloads": [
+        {
+         "signature": "def bloom_filter(self, rg: Int, leaf: Int) -> Optional[BloomFilter]",
+         "summary": "A chunk's bloom filter, or `None` when it has none.",
+         "description": "Raises on one that is corrupt or uses an algorithm, hash or\ncompression this library does not know. On a reader over a sparse\nbuffer, `bloom_filter_range` has to be filled first."
+        }
+       ]
+      },
+      {
+       "name": "dictionary_range",
+       "overloads": [
+        {
+         "signature": "def dictionary_range(self, rg: Int, leaf: Int) -> Optional[Tuple[Int, Int]]",
+         "summary": "The `(offset, length)` of a chunk's dictionary page, only when the dictionary certainly holds every non-null value of the chunk (see `all_pages_dictionary_encoded`); `None` otherwise."
+        }
+       ]
+      },
+      {
+       "name": "dictionary_values",
+       "overloads": [
+        {
+         "signature": "def dictionary_values(self, rg: Int, leaf: Int) -> Optional[PhysBuffer]",
+         "summary": "The distinct values of a chunk, in their physical representation, or `None` when `dictionary_range` is. Nulls are not among them. On a reader over a sparse buffer, `dictionary_range` has to be filled first."
         }
        ]
       },
@@ -1764,6 +1915,16 @@
     }
    ],
    "functions": [
+    {
+     "name": "all_pages_dictionary_encoded",
+     "overloads": [
+      {
+       "signature": "def all_pages_dictionary_encoded(cm: ColumnMetaData, created_by: StringSpan) -> Bool",
+       "summary": "Is every data page of this chunk certainly dictionary-encoded, so that the dictionary page holds every value the chunk has?",
+       "description": "A writer may start a chunk with a dictionary and fall back to another\nencoding part way, so the presence of a dictionary proves nothing.\n`encoding_stats` counts the pages by encoding and decides. Without it:\n\n- format 1.0 names, as parquet-mr's own reader has it: `PLAIN_DICTIONARY`\n  is listed, and besides it nothing but the level encodings;\n- a file this library wrote, whose chunks are dictionary-encoded whole or\n  not at all.\n\n`RLE_DICTIONARY` from any other writer is not enough: it is listed next to\nthe `PLAIN` of the dictionary page itself, fallback or not."
+      }
+     ]
+    },
     {
      "name": "footer_start_of",
      "overloads": [
@@ -2038,6 +2199,11 @@
       {
        "name": "precision",
        "type": "Int"
+      },
+      {
+       "name": "in_variant",
+       "type": "Bool",
+       "summary": "Part of a Variant group: its statistics are bounds of encoded bytes, not of any value the Variant holds, and are never used to prune."
       }
      ],
      "functions": [
@@ -2453,9 +2619,1035 @@
    ]
   },
   {
+   "path": "parquet.variant",
+   "summary": "The Variant binary encoding: decode, inspect, render as JSON, and build.",
+   "description": "A Parquet `VARIANT` column is a group of two binaries, `metadata` and `value`,\nlaid out as the Parquet \"Variant Binary Encoding\" specification says\n(parquet-format `VariantEncoding.md`):\n\n* `metadata` is a header byte (version 1, a sorted flag and an offset width),\n  a dictionary size, `size + 1` offsets and the UTF-8 bytes of every key that\n  any object in the value uses.\n* `value` is one header byte — a two-bit basic type (primitive, short string,\n  object, array) and six bits that depend on it — followed by the value data.\n  Objects and arrays hold their elements by offset, objects with a field id\n  into the metadata dictionary for each element.\n\n```mojo\nfrom parquet.variant import Variant, variant_from_json\n\nvar enc = variant_from_json('{\"a\": [1, 2.5, \"x\"], \"b\": null}')\nvar v = Variant(Span(enc[0]), Span(enc[1]))\nprint(v.get(\"a[2]\").value().to_json())   # \"x\"\nprint(v.to_json())                        # {\"a\":[1,2.5,\"x\"],\"b\":null}\n```\n\nEverything that comes from a file is untrusted: every length, offset and field\nid is checked against the bytes actually there before it is followed, and a\nvalue nested more than `MAX_VARIANT_DEPTH` levels deep is refused, so malformed\nbytes raise an `Error` and never read out of range. `Variant(...)` checks the\noutermost value; `validate()` walks the whole tree.\n\nThe builder side writes values into a `List[UInt8]` with the `encode_*`\nfunctions, objects and arrays from already-encoded children, and\n`VariantBuilder` keeps the metadata dictionary the objects' field ids point\ninto. `variant_from_json` does all of it from JSON text.",
+   "aliases": [
+    {
+     "name": "VARIANT_EXTENSION",
+     "value": "\"arrow.parquet.variant\"",
+     "summary": "The Arrow canonical extension name of a Variant column — a struct of a `metadata` and a `value` binary."
+    },
+    {
+     "name": "MAX_VARIANT_DEPTH",
+     "value": "512",
+     "summary": "How deep objects and arrays may nest before a value is refused."
+    },
+    {
+     "name": "VB_PRIMITIVE",
+     "value": "0"
+    },
+    {
+     "name": "VB_SHORT_STRING",
+     "value": "1"
+    },
+    {
+     "name": "VB_OBJECT",
+     "value": "2"
+    },
+    {
+     "name": "VB_ARRAY",
+     "value": "3"
+    },
+    {
+     "name": "VT_NULL",
+     "value": "0"
+    },
+    {
+     "name": "VT_TRUE",
+     "value": "1"
+    },
+    {
+     "name": "VT_FALSE",
+     "value": "2"
+    },
+    {
+     "name": "VT_INT8",
+     "value": "3"
+    },
+    {
+     "name": "VT_INT16",
+     "value": "4"
+    },
+    {
+     "name": "VT_INT32",
+     "value": "5"
+    },
+    {
+     "name": "VT_INT64",
+     "value": "6"
+    },
+    {
+     "name": "VT_DOUBLE",
+     "value": "7"
+    },
+    {
+     "name": "VT_DECIMAL4",
+     "value": "8"
+    },
+    {
+     "name": "VT_DECIMAL8",
+     "value": "9"
+    },
+    {
+     "name": "VT_DECIMAL16",
+     "value": "10"
+    },
+    {
+     "name": "VT_DATE",
+     "value": "11"
+    },
+    {
+     "name": "VT_TIMESTAMP",
+     "value": "12",
+     "summary": "Microseconds since the epoch, UTC-adjusted."
+    },
+    {
+     "name": "VT_TIMESTAMP_NTZ",
+     "value": "13",
+     "summary": "Microseconds since the epoch, no time zone."
+    },
+    {
+     "name": "VT_FLOAT",
+     "value": "14"
+    },
+    {
+     "name": "VT_BINARY",
+     "value": "15"
+    },
+    {
+     "name": "VT_STRING",
+     "value": "16"
+    },
+    {
+     "name": "VT_TIME_NTZ",
+     "value": "17",
+     "summary": "Microseconds since midnight, no time zone."
+    },
+    {
+     "name": "VT_TIMESTAMP_NANOS",
+     "value": "18"
+    },
+    {
+     "name": "VT_TIMESTAMP_NTZ_NANOS",
+     "value": "19"
+    },
+    {
+     "name": "VT_UUID",
+     "value": "20"
+    },
+    {
+     "name": "VT_OBJECT",
+     "value": "64"
+    },
+    {
+     "name": "VT_ARRAY",
+     "value": "65"
+    }
+   ],
+   "structs": [
+    {
+     "name": "VariantMetadata",
+     "signature": "struct VariantMetadata[origin: ImmOrigin]",
+     "summary": "A parsed metadata buffer: the key dictionary objects refer into.",
+     "description": "Parsing checks the header, the version and that every offset lies inside\nthe buffer and does not go backwards, so `key` never reads out of range.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "bytes",
+       "type": "Span[UInt8, origin]"
+      },
+      {
+       "name": "version",
+       "type": "Int"
+      },
+      {
+       "name": "sorted",
+       "type": "Bool",
+       "summary": "The writer promises the keys are unique and in byte order."
+      },
+      {
+       "name": "offset_size",
+       "type": "Int"
+      },
+      {
+       "name": "dict_size",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, bytes: Span[UInt8, origin])"
+        }
+       ]
+      },
+      {
+       "name": "key_bytes",
+       "overloads": [
+        {
+         "signature": "def key_bytes(self, id: Int) -> Span[UInt8, origin]",
+         "summary": "The UTF-8 bytes of dictionary key `id`."
+        }
+       ]
+      },
+      {
+       "name": "key",
+       "overloads": [
+        {
+         "signature": "def key(self, id: Int) -> String",
+         "summary": "Dictionary key `id`, checked to be UTF-8."
+        }
+       ]
+      },
+      {
+       "name": "find",
+       "overloads": [
+        {
+         "signature": "def find(self, name: Span[UInt8]) -> Int",
+         "summary": "The id of key `name`, or -1. Binary search when the dictionary says it is sorted, a scan otherwise."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Variant",
+     "signature": "struct Variant[mo: ImmOrigin, vo: ImmOrigin]",
+     "summary": "One Variant value: a view of its metadata and of exactly its own bytes.",
+     "description": "Built from the two binaries of a row; `field`, `element` and `get` return\nviews of the same buffers, so walking a value copies nothing.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "metadata",
+       "type": "VariantMetadata[mo]"
+      },
+      {
+       "name": "value",
+       "type": "Span[UInt8, vo]",
+       "summary": "Exactly this value's bytes, header first."
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, metadata: Span[UInt8, mo], value: Span[UInt8, vo])",
+         "summary": "Parse the metadata and the outermost value's header and length.",
+         "description": "Trailing bytes after the value are ignored. `validate()` checks the\nrest of the tree."
+        },
+        {
+         "signature": "def __init__(out self, var metadata: VariantMetadata[mo], value: Span[UInt8, vo])"
+        }
+       ]
+      },
+      {
+       "name": "basic_type",
+       "overloads": [
+        {
+         "signature": "def basic_type(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "type_id",
+       "overloads": [
+        {
+         "signature": "def type_id(self) -> Int",
+         "summary": "One of the `VT_*` constants. A short string is `VT_STRING`."
+        }
+       ]
+      },
+      {
+       "name": "type_name",
+       "overloads": [
+        {
+         "signature": "def type_name(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "is_null",
+       "overloads": [
+        {
+         "signature": "def is_null(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_object",
+       "overloads": [
+        {
+         "signature": "def is_object(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_array",
+       "overloads": [
+        {
+         "signature": "def is_array(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "as_bool",
+       "overloads": [
+        {
+         "signature": "def as_bool(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "as_int",
+       "overloads": [
+        {
+         "signature": "def as_int(self) -> Int64",
+         "summary": "An int8, int16, int32 or int64, widened."
+        }
+       ]
+      },
+      {
+       "name": "as_double",
+       "overloads": [
+        {
+         "signature": "def as_double(self) -> Float64",
+         "summary": "A double, or a float widened to one."
+        }
+       ]
+      },
+      {
+       "name": "as_float",
+       "overloads": [
+        {
+         "signature": "def as_float(self) -> Float32"
+        }
+       ]
+      },
+      {
+       "name": "string_bytes",
+       "overloads": [
+        {
+         "signature": "def string_bytes(self) -> Span[UInt8, vo]",
+         "summary": "The UTF-8 bytes of a string, short or long — not checked."
+        }
+       ]
+      },
+      {
+       "name": "as_string",
+       "overloads": [
+        {
+         "signature": "def as_string(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "as_binary",
+       "overloads": [
+        {
+         "signature": "def as_binary(self) -> Span[UInt8, vo]"
+        }
+       ]
+      },
+      {
+       "name": "decimal_scale",
+       "overloads": [
+        {
+         "signature": "def decimal_scale(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "decimal_unscaled",
+       "overloads": [
+        {
+         "signature": "def decimal_unscaled(self) -> Int128",
+         "summary": "The unscaled integer of a decimal4, decimal8 or decimal16."
+        }
+       ]
+      },
+      {
+       "name": "as_date",
+       "overloads": [
+        {
+         "signature": "def as_date(self) -> Int32",
+         "summary": "Days since 1970-01-01."
+        }
+       ]
+      },
+      {
+       "name": "as_timestamp",
+       "overloads": [
+        {
+         "signature": "def as_timestamp(self) -> Int64",
+         "summary": "A timestamp or time: microseconds, or nanoseconds for the `_NANOS` types. `type_id()` says which, and whether it is UTC-adjusted."
+        }
+       ]
+      },
+      {
+       "name": "as_uuid",
+       "overloads": [
+        {
+         "signature": "def as_uuid(self) -> Span[UInt8, vo]",
+         "summary": "The 16 big-endian bytes of a UUID."
+        }
+       ]
+      },
+      {
+       "name": "num_elements",
+       "overloads": [
+        {
+         "signature": "def num_elements(self) -> Int",
+         "summary": "Fields of an object, elements of an array."
+        }
+       ]
+      },
+      {
+       "name": "field_id",
+       "overloads": [
+        {
+         "signature": "def field_id(self, i: Int) -> Int",
+         "summary": "The dictionary id of field `i` of an object."
+        }
+       ]
+      },
+      {
+       "name": "field_name",
+       "overloads": [
+        {
+         "signature": "def field_name(self, i: Int) -> String"
+        }
+       ]
+      },
+      {
+       "name": "field_at",
+       "overloads": [
+        {
+         "signature": "def field_at(self, i: Int) -> Self",
+         "summary": "The value of field `i` of an object, in field order."
+        }
+       ]
+      },
+      {
+       "name": "field",
+       "overloads": [
+        {
+         "signature": "def field(self, name: StringSpan) -> Optional[Self]",
+         "summary": "The value of field `name`, or None when the object has no such field. Raises if this is not an object."
+        }
+       ]
+      },
+      {
+       "name": "element",
+       "overloads": [
+        {
+         "signature": "def element(self, i: Int) -> Self",
+         "summary": "Element `i` of an array."
+        }
+       ]
+      },
+      {
+       "name": "get",
+       "overloads": [
+        {
+         "signature": "def get(self, path: StringSpan) -> Optional[Self]",
+         "summary": "Follow `path` — `a.b[2].c`, field names and array indices — and return the value there, or None when a field is absent, an index is out of range or a step meets a value of the wrong kind.",
+         "description": "A field name containing `.` or `[` cannot be addressed this way; use\n`field` for it. An empty path is this value."
+        }
+       ]
+      },
+      {
+       "name": "validate",
+       "overloads": [
+        {
+         "signature": "def validate(self)",
+         "summary": "Check the whole tree: every offset, length, field id, type id and string, field names in order and unique, nesting within `MAX_VARIANT_DEPTH`."
+        }
+       ]
+      },
+      {
+       "name": "to_json",
+       "overloads": [
+        {
+         "signature": "def to_json(self) -> String",
+         "summary": "The value as compact JSON.",
+         "description": "Objects keep their field order (which the encoding requires to be by\nname), numbers are written exactly (decimals with their scale, doubles\nand floats round-trippable, NaN and infinities as the strings `\"NaN\"`,\n`\"Infinity\"`, `\"-Infinity\"`), dates, times and timestamps as ISO-8601\nstrings (`2025-04-16`, `12:33:54.123456`, `2025-04-16T12:34:56.780000`\nwith `+00:00` when UTC-adjusted), binary as base64 and UUIDs in their\n8-4-4-4-12 form."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "VariantBuilder",
+     "signature": "struct VariantBuilder",
+     "summary": "The metadata dictionary of values being built.",
+     "description": "`key_id` hands out an id per distinct field name; `metadata()` writes the\ndictionary those ids index, marked sorted when the names happen to be in\nbyte order. One builder per row is the usual shape — each row's\n`metadata` then holds only that row's keys — but nothing stops a builder\nbeing shared by values that will travel with the same metadata.",
+     "traits": [
+      "Defaultable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "names",
+       "type": "List[List[UInt8]]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "reset",
+       "overloads": [
+        {
+         "signature": "def reset(mut self)"
+        }
+       ]
+      },
+      {
+       "name": "key_id",
+       "overloads": [
+        {
+         "signature": "def key_id(mut self, name: StringSpan) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "object",
+       "overloads": [
+        {
+         "signature": "def object(mut self, mut out: List[UInt8], names: List[String], values: List[List[UInt8]])",
+         "summary": "`encode_object`, taking the ids from this builder."
+        }
+       ]
+      },
+      {
+       "name": "metadata",
+       "overloads": [
+        {
+         "signature": "def metadata(self) -> List[UInt8]"
+        }
+       ]
+      },
+      {
+       "name": "from_json",
+       "overloads": [
+        {
+         "signature": "def from_json(mut self, text: StringSpan) -> List[UInt8]",
+         "summary": "Encode JSON `text` as a value whose keys go into this builder.",
+         "description": "Integers take the smallest integer type that holds them, other numbers\n(and integers past int64) are doubles; `true`, `false`, `null`,\nstrings, arrays and objects map to themselves. A key repeated within\none object raises, as does anything that is not exactly one JSON\nvalue."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "variant_type_name",
+     "overloads": [
+      {
+       "signature": "def variant_type_name(type_id: Int) -> String",
+       "summary": "A short name for a `VT_*` type id."
+      }
+     ]
+    },
+    {
+     "name": "json_quote",
+     "overloads": [
+      {
+       "signature": "def json_quote(mut out: String, s: Span[UInt8])",
+       "summary": "Append `s` (UTF-8) as a JSON string literal."
+      }
+     ]
+    },
+    {
+     "name": "civil_from_days",
+     "overloads": [
+      {
+       "signature": "def civil_from_days(days: Int) -> Tuple[Int, Int, Int]",
+       "summary": "Year, month and day of `days` since 1970-01-01, proleptic Gregorian (Howard Hinnant's `civil_from_days`)."
+      }
+     ]
+    },
+    {
+     "name": "encode_null",
+     "overloads": [
+      {
+       "signature": "def encode_null(mut out: List[UInt8])"
+      }
+     ]
+    },
+    {
+     "name": "encode_bool",
+     "overloads": [
+      {
+       "signature": "def encode_bool(mut out: List[UInt8], v: Bool)"
+      }
+     ]
+    },
+    {
+     "name": "encode_int",
+     "overloads": [
+      {
+       "signature": "def encode_int(mut out: List[UInt8], v: Int64)",
+       "summary": "An integer in the smallest of int8, int16, int32, int64 that holds it."
+      }
+     ]
+    },
+    {
+     "name": "encode_int_as",
+     "overloads": [
+      {
+       "signature": "def encode_int_as(mut out: List[UInt8], v: Int64, type_id: Int)",
+       "summary": "An integer in exactly the width `type_id` (`VT_INT8`…`VT_INT64`) names; raises if it does not fit."
+      }
+     ]
+    },
+    {
+     "name": "encode_double",
+     "overloads": [
+      {
+       "signature": "def encode_double(mut out: List[UInt8], v: Float64)"
+      }
+     ]
+    },
+    {
+     "name": "encode_float",
+     "overloads": [
+      {
+       "signature": "def encode_float(mut out: List[UInt8], v: Float32)"
+      }
+     ]
+    },
+    {
+     "name": "encode_string",
+     "overloads": [
+      {
+       "signature": "def encode_string(mut out: List[UInt8], s: Span[UInt8])",
+       "summary": "A string; under 64 bytes as a short string. Must be UTF-8."
+      }
+     ]
+    },
+    {
+     "name": "encode_binary",
+     "overloads": [
+      {
+       "signature": "def encode_binary(mut out: List[UInt8], b: Span[UInt8])"
+      }
+     ]
+    },
+    {
+     "name": "encode_decimal",
+     "overloads": [
+      {
+       "signature": "def encode_decimal(mut out: List[UInt8], unscaled: Int128, scale: Int, precision: Int = Int(0))",
+       "summary": "A decimal: decimal4 up to precision 9, decimal8 up to 18, decimal16 up to 38. With `precision` 0 the width is the smallest that holds `unscaled`."
+      }
+     ]
+    },
+    {
+     "name": "encode_date",
+     "overloads": [
+      {
+       "signature": "def encode_date(mut out: List[UInt8], days: Int32)"
+      }
+     ]
+    },
+    {
+     "name": "encode_timestamp",
+     "overloads": [
+      {
+       "signature": "def encode_timestamp(mut out: List[UInt8], v: Int64, utc: Bool, nanos: Bool = False)",
+       "summary": "Microseconds (or nanoseconds) since the epoch."
+      }
+     ]
+    },
+    {
+     "name": "encode_time",
+     "overloads": [
+      {
+       "signature": "def encode_time(mut out: List[UInt8], micros: Int64)",
+       "summary": "Microseconds since midnight, no time zone."
+      }
+     ]
+    },
+    {
+     "name": "encode_uuid",
+     "overloads": [
+      {
+       "signature": "def encode_uuid(mut out: List[UInt8], b: Span[UInt8])",
+       "summary": "16 big-endian bytes."
+      }
+     ]
+    },
+    {
+     "name": "encode_array",
+     "overloads": [
+      {
+       "signature": "def encode_array(mut out: List[UInt8], values: List[List[UInt8]])",
+       "summary": "An array of already-encoded element values."
+      }
+     ]
+    },
+    {
+     "name": "encode_object",
+     "overloads": [
+      {
+       "signature": "def encode_object(mut out: List[UInt8], names: List[List[UInt8]], ids: List[Int], values: List[List[UInt8]])",
+       "summary": "An object from already-encoded field values, given each field's name and its id in the metadata the value will travel with. Fields may come in any order; they are written sorted by name, as the encoding requires. A name that appears twice raises."
+      }
+     ]
+    },
+    {
+     "name": "variant_from_json",
+     "overloads": [
+      {
+       "signature": "def variant_from_json(text: StringSpan) -> Tuple[List[UInt8], List[UInt8]]",
+       "summary": "`(metadata, value)` for JSON `text` — see `VariantBuilder.from_json`."
+      }
+     ]
+    },
+    {
+     "name": "validate_variant",
+     "overloads": [
+      {
+       "signature": "def validate_variant(metadata: Span[UInt8], value: Span[UInt8])",
+       "summary": "Raise unless `(metadata, value)` is a well-formed Variant and `value` holds exactly one value."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "parquet.variant_arrow",
+   "summary": "Variant columns as Arrow arrays: build them, unshred them, check them.",
+   "description": "On the Arrow side a Variant column is what the Arrow canonical extension\n`arrow.parquet.variant` says: a struct with a non-nullable binary `metadata`\nchild and a binary `value` child, the struct's type carrying the extension\nname. That is how `ParquetReader` returns one and what `ParquetWriter` takes.\n\nA *shredded* column (parquet-format `VariantShredding.md`) also has a\n`typed_value` child — a primitive, a struct of per-field `value`/`typed_value`\npairs, or a list of such pairs. `unshredded_columns` puts every row back\ntogether into a plain `metadata`/`value` pair, so callers only ever see one\nrepresentation; the reader calls it for every shredded column it reads.\n`parquet.variant_shred` goes the other way for the writer, which takes either\nform and checks a shredded one against the spec's rules row by row.",
+   "structs": [
+    {
+     "name": "VariantColumnBuilder",
+     "signature": "struct VariantColumnBuilder",
+     "summary": "Accumulates Variant rows into the struct `ParquetWriter` writes.",
+     "description": "```mojo\nvar b = VariantColumnBuilder()\nb.append_json('{\"a\": 1}')\nb.append_null()\nvar arena = ArrayArena()\nvar col = b^.finish(arena, \"v\")\n```",
+     "traits": [
+      "Defaultable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "metadata",
+       "type": "ArrayData"
+      },
+      {
+       "name": "value",
+       "type": "ArrayData"
+      },
+      {
+       "name": "validity",
+       "type": "List[UInt8]"
+      },
+      {
+       "name": "length",
+       "type": "Int"
+      },
+      {
+       "name": "null_count",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "append",
+       "overloads": [
+        {
+         "signature": "def append(mut self, metadata: Span[UInt8], value: Span[UInt8])",
+         "summary": "One already-encoded value; checked with `validate_variant`."
+        }
+       ]
+      },
+      {
+       "name": "append_json",
+       "overloads": [
+        {
+         "signature": "def append_json(mut self, text: StringSpan)"
+        }
+       ]
+      },
+      {
+       "name": "append_null",
+       "overloads": [
+        {
+         "signature": "def append_null(mut self)",
+         "summary": "A null row — the column itself is null here, not a Variant null."
+        }
+       ]
+      },
+      {
+       "name": "finish",
+       "overloads": [
+        {
+         "signature": "def finish(deinit self, mut arena: ArrayArena, var name: String) -> Int",
+         "summary": "Add the column to `arena` as a nullable Variant struct called `name`; return its index."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "is_variant",
+     "overloads": [
+      {
+       "signature": "def is_variant(a: ArrayData) -> Bool",
+       "summary": "Whether `a` is a Variant column: a struct with the extension name."
+      }
+     ]
+    },
+    {
+     "name": "child_named",
+     "overloads": [
+      {
+       "signature": "def child_named(arena: ArrayArena, node: Int, name: StringSpan) -> Int",
+       "summary": "The child of `node` called `name`, or -1. Variant groups are accessed by name, never by position."
+      }
+     ]
+    },
+    {
+     "name": "valid_at",
+     "overloads": [
+      {
+       "signature": "def valid_at(a: ArrayData, i: Int) -> Bool",
+       "summary": "Row `i` of `a` is not null. No bitmap means no nulls."
+      }
+     ]
+    },
+    {
+     "name": "binary_range",
+     "overloads": [
+      {
+       "signature": "def binary_range(a: ArrayData, i: Int) -> Tuple[Int, Int]",
+       "summary": "Where row `i` of a binary or string array lies in its `values`."
+      }
+     ]
+    },
+    {
+     "name": "unshredded_columns",
+     "overloads": [
+      {
+       "signature": "def unshredded_columns(arena: ArrayArena, node: Int) -> Tuple[ArrayData, ArrayData]",
+       "summary": "The `metadata` and `value` arrays of the Variant struct `node`, with any `typed_value` folded back into `value`.",
+       "description": "A row where the struct is null comes out null in `value` (and empty in\n`metadata`); a row whose value is missing everywhere comes out as the\nVariant null `00`, as the spec requires. A file that breaks the shredding\nrules — a value in both columns, a non-object next to shredded fields, an\narray element missing, a `typed_value` type the spec does not allow —\nraises an error naming the column."
+      }
+     ]
+    },
+    {
+     "name": "unshred_variant",
+     "overloads": [
+      {
+       "signature": "def unshred_variant(mut arena: ArrayArena, node: Int) -> Int",
+       "summary": "Add an unshredded copy of Variant struct `node` to `arena` and return its index; `node` itself is left as it was."
+      }
+     ]
+    },
+    {
+     "name": "replace_with_unshredded",
+     "overloads": [
+      {
+       "signature": "def replace_with_unshredded(mut arena: ArrayArena, node: Int, mark: Int) -> Int",
+       "summary": "Replace the Variant struct `node` — built into `arena` from index `mark` on, children first — with its unshredded form, dropping the shredded subtree. Returns the new struct's index."
+      }
+     ]
+    },
+    {
+     "name": "variant_bytes_at",
+     "overloads": [
+      {
+       "signature": "def variant_bytes_at(arena: ArrayArena, node: Int, row: Int) -> Optional[Tuple[List[UInt8], List[UInt8]]]",
+       "summary": "Row `row` of Variant column `node` as `(metadata, value)`, or None when the row is null. The column must be unshredded, as the reader returns."
+      }
+     ]
+    },
+    {
+     "name": "variant_json_at",
+     "overloads": [
+      {
+       "signature": "def variant_json_at(arena: ArrayArena, node: Int, row: Int) -> Optional[String]",
+       "summary": "Row `row` of Variant column `node` rendered as JSON, or None when the row is null."
+      }
+     ]
+    },
+    {
+     "name": "check_variant_for_write",
+     "overloads": [
+      {
+       "signature": "def check_variant_for_write(arena: ArrayArena, node: Int)",
+       "summary": "Raise unless Variant struct `node` can be written as a Variant group: binary `metadata` that is never null and a binary `value`, or — shredded — those and a `typed_value` of the shape and types the shredding spec allows, nothing else. (`shred_variant` in `parquet.variant_shred` builds such a column.) Whether the rows keep the shredding rules is checked per row by `check_variant_values`."
+      }
+     ]
+    },
+    {
+     "name": "check_variant_values",
+     "overloads": [
+      {
+       "signature": "def check_variant_values(arena: ArrayArena, roots: List[Int])",
+       "summary": "Validate the bytes of every present Variant value in the batch. A batch with no Variant column costs one walk of its type tree."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "parquet.variant_shred",
+   "summary": "Shredding Variant columns for writing.",
+   "description": "A shredded Variant column (parquet-format `VariantShredding.md`) keeps, beside\nthe `metadata` and `value` binaries, a `typed_value` that holds the values\nwhich have a type chosen in advance as ordinary Parquet columns: a primitive,\nan object's fields — each a `value`/`typed_value` pair of its own — or an\narray's elements, again as such a pair. A value that does not fit the type\nstays Variant-encoded in `value`; an object's fields that are not shredded\nstay in `value` as a smaller object.\n\nThe caller says what to shred with a `VariantShredding`, and `shred_variant`\nturns a plain `metadata`/`value` column into the shredded one, which\n`ParquetWriter` writes as it is:\n\n```mojo\nfrom parquet.arrow import AT_INT64, AT_UTF8, ArrowType\nfrom parquet.variant_shred import VariantShredding, shred_variant\n\nvar shape = VariantShredding.object(\n    [\"id\", \"tags\"],\n    [\n        VariantShredding.primitive(ArrowType(AT_INT64)),\n        VariantShredding.array(VariantShredding.primitive(ArrowType(AT_UTF8))),\n    ],\n)\nvar shredded = shred_variant(arena, col, shape)   # write this one instead\n```\n\nReaders — this repository's among them — put the rows back together into\nthe same values. Two kinds of value come back in a different but equal\nencoding, because the column's type decides how a shredded value is encoded\non the way back:\n\n* an integer is shredded into any integer column it fits (an int8 `1` into\n  an `int64` column), as the Variant spec counts int8 to int64 as one exact\n  numeric type; it reads back in the column's width;\n* a decimal — decimal4, decimal8 or decimal16 — is shredded into any\n  decimal column of the same scale whose precision holds its unscaled value\n  (a decimal4 `1.25` into `decimal128(20, 2)`, a decimal16 `1.25` into\n  `decimal128(5, 2)`); it reads back in the width the column's precision\n  gives: decimal4 up to 9, decimal8 up to 18, decimal16 above. A decimal of\n  another scale is not rescaled; it stays in `value`;\n* a string is read back as a short string when it is under 64 bytes.\n\nEverything else — and every value left in `value` — reads back byte for\nbyte.",
+   "aliases": [
+    {
+     "name": "SHRED_PRIMITIVE",
+     "value": "0",
+     "summary": "A `VariantShredding` node shredding a value as one primitive type."
+    },
+    {
+     "name": "SHRED_OBJECT",
+     "value": "1",
+     "summary": "A `VariantShredding` node shredding named fields of an object."
+    },
+    {
+     "name": "SHRED_ARRAY",
+     "value": "2",
+     "summary": "A `VariantShredding` node shredding the elements of an array."
+    }
+   ],
+   "structs": [
+    {
+     "name": "VariantShredding",
+     "signature": "struct VariantShredding",
+     "summary": "What to shred: a tree of primitive types, objects with named fields and arrays, built with `primitive`, `object` and `array`.",
+     "description": "Kept flat — every node in the lists below, children before parents, the\nlast node the root — so that the type is not recursive.",
+     "traits": [
+      "Copyable",
+      "Defaultable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "kinds",
+       "type": "List[Int]",
+       "summary": "`SHRED_PRIMITIVE`, `SHRED_OBJECT` or `SHRED_ARRAY`, per node."
+      },
+      {
+       "name": "types",
+       "type": "List[ArrowType]",
+       "summary": "A primitive node's Arrow type; unused for the others."
+      },
+      {
+       "name": "names",
+       "type": "List[List[String]]",
+       "summary": "An object node's field names, in the order of its `kids`."
+      },
+      {
+       "name": "kids",
+       "type": "List[List[Int]]",
+       "summary": "An object node's fields, or an array node's one element."
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)",
+         "summary": "No node at all; use `primitive`, `object` or `array`."
+        }
+       ]
+      },
+      {
+       "name": "root",
+       "overloads": [
+        {
+         "signature": "def root(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "primitive",
+       "overloads": [
+        {
+         "signature": "def primitive(var type: ArrowType) -> Self",
+         "summary": "Shred values of one primitive type; see `shreddable_type`."
+        }
+       ]
+      },
+      {
+       "name": "object",
+       "overloads": [
+        {
+         "signature": "def object(names: List[String], fields: List[Self]) -> Self",
+         "summary": "Shred the fields `names` of an object, field `names[i]` as `fields[i]`. Names must be distinct and not empty."
+        }
+       ]
+      },
+      {
+       "name": "array",
+       "overloads": [
+        {
+         "signature": "def array(element) -> Self",
+         "summary": "Shred an array's elements, each as `element`."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "shreddable_type",
+     "overloads": [
+      {
+       "signature": "def shreddable_type(t: ArrowType) -> Bool",
+       "summary": "Whether `t` can be a shredded primitive `typed_value`: the Arrow types for the Parquet types the shredding spec pairs with Variant primitives.",
+       "description": "`bool`, `int8`…`int64`, `float32`, `float64`, `date32`, `time64[us]`,\n`timestamp[us|ns]` with no time zone or `UTC`, `binary`, `utf8`, a\n16-byte `arrow.uuid` and `decimal128` with precision 1 to 38. The writer\nstores a shredded decimal of precision up to 9 as `INT32` and up to 18 as\n`INT64`, the spec's columns for decimal4 and decimal8, and a wider one as\na 16-byte fixed-length array."
+      }
+     ]
+    },
+    {
+     "name": "shred_variant",
+     "overloads": [
+      {
+       "signature": "def shred_variant(mut arena: ArrayArena, node: Int, shredding: VariantShredding) -> Int",
+       "summary": "Add a copy of Variant column `node` shredded as `shredding` to `arena` and return its index; `node` itself is left as it was.",
+       "description": "The copy is the struct `ParquetWriter` writes as a shredded Variant\ngroup: the same `metadata`, a nullable `value` and a `typed_value` laid\nout as the shredding spec says. Per row and per shredded path:\n\n* a value of the shredded type goes to `typed_value`, and `value` is\n  null; any other value stays Variant-encoded in `value`;\n* an object shreds the listed fields that it has; a listed field it\n  lacks is null in both columns (missing), and the fields not listed\n  stay in `value` as an object of their own;\n* an array shreds every element; a null element goes to `value` as the\n  Variant null, since an array element cannot be missing;\n* a null row is null in both, with an empty `metadata`.\n\nA column already shredded is put back together first, so this also\nre-shreds one to another shape. Raises if `node` is not a Variant column\nor a row is not a valid Variant."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "parquet.writer",
    "summary": "`ParquetWriter` — write Arrow arrays back out as a Parquet file.",
-   "description": "The writer takes exactly what the reader produces: an `ArrayArena` and the\nindices of the top-level arrays in it. That makes a round trip one line, and it\nmeans anything the reader can decode, the writer can write back.\n\n```mojo\nfrom parquet import ParquetReader, ParquetWriter, WriterOptions\n\nvar r = ParquetReader.open(\"in.parquet\")\nvar t = r.read_table()\n\nvar opts = WriterOptions()\nopts.codec = CompressionCodec.SNAPPY.value\nvar w = ParquetWriter(opts^)\nfor b in t.batches:\n    w.write_batch(b.arena, b.roots)\nvar bytes = w^.finish()\n```\n\nA file does not have to be held whole: `write_batch_to` hands each row group to\na `ByteSink` as soon as it is encoded, and `finish_to` writes the page indexes\nand footer and returns the `FileMetaData` it wrote, so the caller has every\nchunk's sizes and statistics without reading the file back.\n\n```mojo\nvar sink = FileSink(\"out.parquet\")\nvar w = ParquetWriter(WriterOptions())\nfor b in t.batches:\n    w.write_batch_to(b.arena, b.roots, sink)\nvar written = w^.finish_to(sink)   # written.metadata, written.file_size\nsink.close()\n```\n\n`WriterOptions.num_workers` encodes the pages of a row group on that many\nthreads; the bytes are the same at any setting.\n\nWhat it writes: Parquet 2.6 metadata with v1 data pages, `PLAIN` and\n`RLE_DICTIONARY` values, `RLE` levels, three-level lists, `key_value` maps,\nstructs, field ids, per-chunk statistics with the sort order each logical type\nrequires, an `OffsetIndex` and a `ColumnIndex` per chunk, and key/value\nmetadata. Decimals go out as `FIXED_LEN_BYTE_ARRAY(16)`, which is legal for\nevery precision Arrow can hold.",
+   "description": "The writer takes exactly what the reader produces: an `ArrayArena` and the\nindices of the top-level arrays in it. That makes a round trip one line, and it\nmeans anything the reader can decode, the writer can write back.\n\n```mojo\nfrom parquet import ParquetReader, ParquetWriter, WriterOptions\n\nvar r = ParquetReader.open(\"in.parquet\")\nvar t = r.read_table()\n\nvar opts = WriterOptions()\nopts.codec = CompressionCodec.SNAPPY.value\nvar w = ParquetWriter(opts^)\nfor b in t.batches:\n    w.write_batch(b.arena, b.roots)\nvar bytes = w^.finish()\n```\n\nA file does not have to be held whole: `write_batch_to` hands each row group to\na `ByteSink` as soon as it is encoded, and `finish_to` writes the page indexes\nand footer and returns the `FileMetaData` it wrote, so the caller has every\nchunk's sizes and statistics without reading the file back.\n\n```mojo\nvar sink = FileSink(\"out.parquet\")\nvar w = ParquetWriter(WriterOptions())\nfor b in t.batches:\n    w.write_batch_to(b.arena, b.roots, sink)\nvar written = w^.finish_to(sink)   # written.metadata, written.file_size\nsink.close()\n```\n\n`WriterOptions.num_workers` encodes the pages of a row group on that many\nthreads; the bytes are the same at any setting.\n\nWhat it writes: Parquet 2.6 metadata with v1 data pages, `PLAIN` and\n`RLE_DICTIONARY` values, `RLE` levels, three-level lists, `key_value` maps,\nstructs, field ids, per-chunk statistics with the sort order each logical type\nrequires, an `OffsetIndex` and a `ColumnIndex` per chunk, a bloom filter for\neach column in `WriterOptions.bloom_filters`, and key/value metadata. Decimals go out as `FIXED_LEN_BYTE_ARRAY(16)`, which is legal for\nevery precision Arrow can hold; with `WriterOptions.store_decimal_as_integer`\nthose of precision 1 to 9 go out as `INT32` and 10 to 18 as `INT64`. A\nshredded Variant's `typed_value` decimals always do, as the shredding spec\nrequires.",
    "aliases": [
     {
      "name": "WN_PRIM",
@@ -2472,6 +3664,11 @@
     {
      "name": "WN_STRUCT",
      "value": "3"
+    },
+    {
+     "name": "CREATED_BY_PREFIX",
+     "value": "\"parquet.mojo version \"",
+     "summary": "What `ParquetReader.dictionary_range` recognises this writer by: a chunk it gave a dictionary has only dictionary-encoded data pages (`_ChunkPlan.use_dict` is per chunk), which its footer does not say. A writer that falls back to `PLAIN` part way through a chunk needs `encoding_stats` and another prefix."
     },
     {
      "name": "CREATED_BY",
@@ -2545,9 +3742,19 @@
        "type": "String"
       },
       {
+       "name": "store_decimal_as_integer",
+       "type": "Bool",
+       "summary": "Write `decimal128` columns of precision 1 to 9 as `INT32` and 10 to 18 as `INT64`, rather than `FIXED_LEN_BYTE_ARRAY(16)`. Off by default. The column is annotated `DECIMAL(precision, scale)` either way. Decimals in a shredded Variant's `typed_value` use the integer types whatever this says, as the shredding spec requires."
+      },
+      {
        "name": "num_workers",
        "type": "Int",
        "summary": "Threads that encode a row group: `1` (the default) encodes on the calling thread, `0` means one per core."
+      },
+      {
+       "name": "bloom_filters",
+       "type": "List[BloomFilterOptions]",
+       "summary": "The columns to write a bloom filter for, in every row group. None by default. A name that is not a leaf column, or is a `BOOLEAN` one, is an error. The filters are written together after the last row group, so the writer holds them until then. A chunk with no non-null value gets none."
       }
      ],
      "functions": [
@@ -2856,7 +4063,7 @@
      "fields": [
       {
        "name": "handle",
-       "type": "FileHandle"
+       "type": "Optional[FileHandle]"
       }
      ],
      "functions": [
@@ -2959,6 +4166,16 @@
        "type": "List[List[ColumnIndex]]"
       },
       {
+       "name": "bloom_filters",
+       "type": "List[List[List[UInt8]]]",
+       "summary": "Per row group and leaf, the serialised filter `finish_to` will write; empty where there is none."
+      },
+      {
+       "name": "bloom_of_leaf",
+       "type": "List[Int]",
+       "summary": "Each leaf's index in `options.bloom_filters`, or -1."
+      },
+      {
        "name": "num_rows",
        "type": "Int64"
       },
@@ -3026,7 +4243,7 @@
        "overloads": [
         {
          "signature": "def finish_to[S: ByteSink](deinit self, mut sink: S) -> WrittenFile",
-         "summary": "Write what is left — row groups not yet flushed, the page indexes and the footer — to `sink`, and return the footer that was written."
+         "summary": "Write what is left — row groups not yet flushed, the bloom filters, the page indexes and the footer — to `sink`, and return the footer that was written."
         }
        ]
       },
@@ -3091,8 +4308,8 @@
      "name": "build_write_schema",
      "overloads": [
       {
-       "signature": "def build_write_schema(arena: ArrayArena, roots: List[Int]) -> WriteSchema",
-       "summary": "Derive the Parquet schema from the Arrow arrays that will be written."
+       "signature": "def build_write_schema(arena: ArrayArena, roots: List[Int], store_decimal_as_integer: Bool = False) -> WriteSchema",
+       "summary": "Derive the Parquet schema from the Arrow arrays that will be written. `store_decimal_as_integer` is `WriterOptions`' option of that name."
       }
      ]
     },
@@ -3152,6 +4369,21 @@
      ]
     }
    ]
+  },
+  {
+   "path": "parquet.arrow",
+   "summary": "Compatibility re-export. The Arrow layer lives in `arrow-mlake.mojo` now.",
+   "description": "`ArrayData`, `ArrayArena` and `ArrowType` are Arrow's memory layout, not\nParquet's; they lived here only because this is where they were first needed.\nThey moved to [arrow-mlake.mojo](https://github.com/magmalake/arrow-mlake.mojo)\nwhen `lancedb.mojo` needed the same C Data Interface, since depending on\n`parquet-mojo` for it would have taken a binding with no tin dependencies at\nall to nine, three of them compression codecs it would never call.\n\nThis module exists so that `from parquet.arrow import ArrayData` keeps\nresolving for consumers written before the split. New code should import from\n`arrow_mlake.arrow` directly; this shim will go away when arrow-mlake itself is\nreplaced by [marrow](https://github.com/kszucs/marrow)."
+  },
+  {
+   "path": "parquet.carrow",
+   "summary": "Compatibility re-export. The C Data Interface export lives in `arrow-mlake.mojo` now — see `parquet.arrow` for why.",
+   "description": "`from parquet.carrow import export_c` keeps resolving; new code should import\nfrom `arrow_mlake.carrow` directly."
+  },
+  {
+   "path": "parquet.carrow_import",
+   "summary": "Compatibility re-export. The C Data Interface import lives in `arrow-mlake.mojo` now — see `parquet.arrow` for why.",
+   "description": "`from parquet.carrow_import import import_c` keeps resolving; new code should\nimport from `arrow_mlake.carrow_import` directly."
   }
  ]
 }

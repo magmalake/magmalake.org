@@ -131,7 +131,7 @@ For each tin, the script:
    published from. xml isn't published yet, so it uses its default branch;
 2. exports that commit of the repository into `.cache/api-docs/` (gitignored);
 3. runs `mojo doc` over the tin's package, with every other tin's package on `-I`, using
-   the toolchain pinned in `scripts/api-docs/pixi.toml` (Mojo 1.2.0);
+   the toolchain pinned in `scripts/api-docs/pixi.toml` (Mojo 1.3.0);
 4. trims the output to what the pages show. It keeps public names only, leaves out the
    copy and move constructors every struct gets, and keeps arguments only where they have a
    doc. It then writes the JSON with the version, the commit and the Mojo version it came

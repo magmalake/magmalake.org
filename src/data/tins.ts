@@ -22,6 +22,9 @@ export interface Tin {
    * Every other tin gets a generated page at /s/<name>. */
   site?: string;
   version: string;
+  /** The Mojo release `version` was built with, for its install commands.
+   * Unset means DEFAULT_MOJO in install.ts. */
+  mojo?: string;
   tier: Tier;
   /** Unset means "shelf". */
   status?: Status;
@@ -99,7 +102,8 @@ export const tins: Tin[] = [
     short: "metadata · scan planning · read · write · REST, SQL and filesystem catalogs",
     pkg: "iceberg-mojo",
     repo: "https://github.com/magmalake/iceberg.mojo",
-    version: "0.11.1",
+    version: "0.16.0",
+    mojo: "1.3.0",
     tier: "table",
     what:
       "Native Apache Iceberg. Read a table's metadata.json, pick a snapshot, decode its manifests, plan a scan and read the rows — then create, append, delete, overwrite and expire. No JVM, no Python, no Rust in the path.",
@@ -108,6 +112,7 @@ export const tins: Tin[] = [
       "Format v1–v3 reads: position and equality deletes, v3 deletion vectors, schema evolution, nested types",
       "Writes: create, fast-append, delete (copy-on-write and merge-on-read), overwrite, dynamic partition overwrite, expire_snapshots",
       "Schema evolution as a write: add optional columns, rename, make optional, widen types and union_by_name, committed through every catalog",
+      "Bloom filters: = and in skip row groups that min/max can't rule out, and writes add filters to the columns you name",
       "REST, filesystem and SQL catalogs — the SQL one on SQLite or PostgreSQL, PyIceberg's schema; local, HTTP, S3, GCS and Azure IO",
     ],
     evidence: [
@@ -115,7 +120,8 @@ export const tins: Tin[] = [
       "Tables magmalake writes are read back cell-exact by both — and PyIceberg can append to a table magmalake created.",
     ],
     notYet: [
-      "Compaction — rewrite_manifests",
+      "Compaction — rewrite_manifests and rewrite_data_files",
+      "Views in a catalog",
       "Encryption",
       "Predicates inside list and map elements",
     ],
@@ -139,7 +145,8 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/parquet.mojo",
     benchmarks: "https://magmalake.github.io/parquet.mojo/benchmarks/",
     api: "src/parquet",
-    version: "0.13.0",
+    version: "0.17.0",
+    mojo: "1.3.0",
     tier: "format",
     what:
       "The first native Apache Parquet reader and writer in Mojo. It decodes the footer, the page headers, the levels and the values itself, and hands the result back in Arrow memory layout, exportable over the Arrow C Data Interface. That interface is the boundary, not a full Arrow library: there are no compute kernels, no IPC and no Flight.",
@@ -149,6 +156,7 @@ export const tins: Tin[] = [
       "UNCOMPRESSED, SNAPPY and GZIP with no FFI; ZSTD, BROTLI and LZ4 with parquet-full",
       "Nested lists, maps and structs reconstructed from definition and repetition levels",
       "Row-group, page-index and bloom-filter pruning; field-id projection for Iceberg",
+      "Writes bloom filters for the columns you name, sized to each chunk's distinct values",
       "Arrow C Data Interface export, verified by pyarrow importing the arrays",
     ],
     evidence: [
@@ -163,7 +171,8 @@ export const tins: Tin[] = [
     pkg: "parquet-full-mojo",
     repo: "https://github.com/magmalake/parquet.mojo",
     api: "full/src/parquet_full",
-    version: "0.1.11",
+    version: "0.4.0",
+    mojo: "1.3.0",
     tier: "format",
     what:
       "Every Parquet codec the spec defines: parquet-mojo, plus ZSTD, BROTLI and LZ4 through libzstd, libbrotli and liblz4. It lives in the full/ directory of the parquet repository and depends on parquet-mojo, so adding it gives you both, and the import is unchanged.",
