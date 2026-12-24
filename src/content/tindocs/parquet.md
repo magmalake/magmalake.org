@@ -1,5 +1,5 @@
 ---
-checked: 0.11.7
+checked: 0.17.0
 ---
 
 ## What it's for
@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add parquet-mojo    # brings arrow-mlake, thrift, hashes, snappy, deflate, threads
 ```
 
@@ -95,9 +95,11 @@ Everything below is exported from `parquet`, along with the arrow-mlake types it
 - `add_metadata(mut self, key: StringSlice, value: StringSlice)`: a key/value pair for the footer.
 - `finish(deinit self) raises -> List[UInt8]`: the file's bytes.
 
-**`WriterOptions()`**: `codec` (a thrift `CompressionCodec` value, default `SNAPPY`), `row_group_size`, `data_page_size`, `use_dictionary`, `write_statistics`, `write_page_index` and `created_by`.
+**`WriterOptions()`**: `codec` (a thrift `CompressionCodec` value, default `SNAPPY`), `row_group_size`, `data_page_size`, `use_dictionary`, `write_statistics`, `write_page_index`, `created_by` and `bloom_filters`.
 
-Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_by_id`, `leaf_by_path`), `decode_stats`, `CodecSet` and `DefaultCodecs`. Bloom filters are `read_bloom_filter(file, column_metadata) -> Optional[BloomFilter]` and `BloomFilter.might_contain(ScalarValue)`.
+**`BloomFilterOptions(var column: String, *, fpp: Float64, ndv: Int = 0, max_bytes: Int)`**, new in 0.17.0: append one to `WriterOptions.bloom_filters` for each column to write a bloom filter for, in every row group. `column` is the leaf's dotted path (`id`, `address.city`, `tags.list.element`). With `ndv` left at 0, each filter is sized for the distinct values its chunk holds. There are none by default.
+
+Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_by_id`, `leaf_by_path`), `decode_stats`, `CodecSet` and `DefaultCodecs`. To probe a file, `ParquetReader.bloom_filter(rg: Int, leaf: Int) raises -> Optional[BloomFilter]` returns a chunk's filter, for `BloomFilter.might_contain(ScalarValue)`, and `dictionary_values(rg, leaf)` returns a chunk's distinct values when all its data pages are certainly dictionary-encoded.
 
 ## Errors and limits
 
@@ -106,8 +108,8 @@ Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_
 - With `num_workers` above 1, a failing column chunk raises the same error as it would sequentially, in row-group then column order.
 - One row with more than 2 GiB of `BYTE_ARRAY` data in a column raises: Arrow `large_binary` isn't produced. Larger column chunks read, cut into smaller batches.
 - Not supported: Parquet encryption, and pyarrow's `ARROW:schema` metadata, so a `large_string` column reads as `string`.
-- The writer writes v1 pages with `PLAIN` or `RLE_DICTIONARY` values, statistics, field ids and a page index. It doesn't write v2 pages, the delta or byte-stream-split encodings, page CRCs, `INT96` or bloom filters.
+- The writer writes v1 pages with `PLAIN` or `RLE_DICTIONARY` values, statistics, field ids, a page index and bloom filters. It doesn't write v2 pages, the delta or byte-stream-split encodings, page CRCs or `INT96`.
 
 ## Tests
 
-pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Linux and macOS, on nightly and Mojo 1.2.0, with the sibling tins checked out beside the repository. The codec tests are [parquet-full](/s/parquet-full)'s.
+pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling tins checked out beside the repository. The codec tests are [parquet-full](/s/parquet-full)'s.

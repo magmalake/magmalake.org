@@ -1,5 +1,5 @@
 ---
-checked: 0.1.8
+checked: 0.4.0
 ---
 
 ## What it's for
@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add parquet-full-mojo    # brings parquet-mojo and its tins, zstd, lz4, brotli
 ```
 
@@ -91,4 +91,4 @@ To support a different set of codecs, write your own `CodecSet` the same way; `p
 
 ## Tests
 
-`pixi run -e codecs test-codecs` (nightly) or `-e codecs-stable` (Mojo 1.2.0) reads the fixture with a column per codec against its pyarrow oracle, checks that `AllCodecs` reads everything `DefaultCodecs` does, round-trips a write through each FFI codec, and reads the ZSTD Iceberg data files. CI runs it and `lint-codecs` on the stable leg, on Linux and macOS. `pixi run -e codecs conformance <parquet-testing>` runs the apache/parquet-testing corpus through `ParquetReader[AllCodecs]`.
+`pixi run -e codecs test-codecs` (Mojo 1.3.0) reads the fixture with a column per codec against its pyarrow oracle, checks that `AllCodecs` reads everything `DefaultCodecs` does, round-trips a write through each FFI codec, and reads the ZSTD Iceberg data files. CI runs it on Linux for every change, and on macOS nightly. `pixi run -e codecs conformance <parquet-testing>` runs the apache/parquet-testing corpus through `ParquetReader[AllCodecs]`.

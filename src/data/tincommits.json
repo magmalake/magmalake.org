@@ -1,23 +1,15 @@
 {
-  "orca-mojo": {
-    "version": "0.23.0",
-    "commit": "32ee1ee691cc9fd09a8e2a2d0798a6381d432458"
-  },
-  "dista-mojo": {
-    "version": "0.3.0",
-    "commit": "5b2a9b18674b9bc5d7fa03fb6f72f07967f7d871"
-  },
   "iceberg-mojo": {
-    "version": "0.11.1",
-    "commit": "bb361f975f9f56d33218850a5f3d048202a85f02"
+    "version": "0.16.0",
+    "commit": "15e109aecf22013c043ceb15599c1e0f19525e5e"
   },
   "parquet-mojo": {
-    "version": "0.13.0",
-    "commit": "5d265f9004fdad1522b80c8770c8a7a7f5f9f089"
+    "version": "0.17.0",
+    "commit": "bf775cfb8e51f6757d41e5b71890c5523da272e4"
   },
   "parquet-full-mojo": {
-    "version": "0.1.11",
-    "commit": "5d265f9004fdad1522b80c8770c8a7a7f5f9f089",
+    "version": "0.4.0",
+    "commit": "bf775cfb8e51f6757d41e5b71890c5523da272e4",
     "subdirectory": "full"
   },
   "avro-mojo": {
