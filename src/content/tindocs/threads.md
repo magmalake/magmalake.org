@@ -1,5 +1,5 @@
 ---
-checked: 0.6.1
+checked: 0.7.6
 ---
 
 ## What it's for
@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add threads-mojo    # no other tins
 ```
 
@@ -80,10 +80,11 @@ Everything is exported from `threads`. A task or worker body is a `thin` functio
 - Mojo destroys a value at its last use, and an address made with `Int(Pointer(to=x))` or `opaque_ptr` isn't a use. With the opaque forms, mention the context after the join or heap-allocate it. The typed forms keep it alive for you.
 - A task can't raise. Report failures through the state, for example with an `AtomicFlag` and one error cell per task.
 - Pool workers stop only when they check the flag: loop on `not stop.is_set()`. A worker blocked in a syscall doesn't see the flag until the call returns.
+- A thread gets at least 8 MB of stack, or the system's default if that is larger. Before 0.7.6 it was always the default, which on macOS is 512 KB: code built with `-O0` could overflow it and crash.
 - There is no lock guard, since it would unlock at its last use. Call `lock()` and `unlock()`, or `with_lock`.
 - Failures raise `pthread_create failed, rc=<n>`, `WorkerPool.start needs at least one worker, got <n>`, or `parallel_for could not start workers: <cause>`.
 - `pin_to_cpu` is real on Linux and does nothing on macOS. Each task costs one atomic increment on a shared cache line, so make tasks chunky.
 
 ## Tests
 
-`pixi run test` (nightly) and `pixi run -e stable test` (Mojo 1.2.0) run races built to give a wrong number when a primitive is broken: 8 threads adding to one counter must reach exactly 800,000, and a typed pool's state poisons itself on destruction while workers count poisoned reads. `pixi run -e stable stress-tsan` (macOS) and `stress-asan` (Linux) rerun a stress sweep under a sanitizer and fail on any warning. CI covers stable and nightly on linux-64 and osx-arm64.
+`pixi run test` runs races built to give a wrong number when a primitive is broken: 8 threads adding to one counter must reach exactly 800,000, and a typed pool's state poisons itself on destruction while workers count poisoned reads. `pixi run stress-tsan` (macOS) and `stress-asan` (Linux) rerun a stress sweep under a sanitizer and fail on any warning. CI covers stable and nightly on linux-64 and osx-arm64.

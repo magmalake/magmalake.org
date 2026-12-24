@@ -1,7 +1,7 @@
 {
  "tin": "iceberg",
- "version": "0.16.0",
- "rev": "15e109aecf22013c043ceb15599c1e0f19525e5e",
+ "version": "0.17.0",
+ "rev": "91a4c92798a75ac18bb43b1a2119d0cb9ed33d4f",
  "package": "iceberg",
  "path": "src/iceberg",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -2547,7 +2547,7 @@
   {
    "path": "iceberg.json",
    "summary": "A small, dependency-free JSON reader/writer for Iceberg metadata.",
-   "description": "Why not [EmberJson](https://github.com/bgreni/EmberJson)? It resolves fine on\nboth pixi environments (`emberjson 0.3.4` from `modular-community`), but the\npackage ships a *precompiled* `emberjson.mojoc` built with Mojo `1.0.0`, and the\nnightly compiler hard-errors on it:\n\n    error: Mojo precompiled file is incompatible with the current version of the\n    Mojo compiler. Precompiled file '.../emberjson.mojoc' version 1.0.0 is older\n    than compiler version 1.1.0.dev2026082905.\n\nSince this tin must build on *both* `default` (nightly) and `stable`, the parser\nlives here instead. It is deliberately small: Iceberg metadata JSON is at most a\nfew hundred KB.\n\nDesign: an **arena DOM**. Every value is a `JsonNode` in `Json.nodes`, and\ncontainers refer to their children by index. Recursive Mojo data types are\nawkward; integer indices are not.\n\nNumbers are the one place correctness really bites. Snapshot ids, sequence\nnumbers and `last-updated-ms` are signed 64-bit and must survive a parse →\nserialize round trip *exactly*, so integers are accumulated into `Int64` digit\nby digit and are never routed through `Float64`. A number is only treated as a\nfloating-point value when it actually carries a `.`, an `e` or an `E`.",
+   "description": "Why not [EmberJson](https://github.com/bgreni/EmberJson)? It resolves fine on\nboth pixi environments (`emberjson 0.3.4` from `modular-community`), but the\npackage ships a *precompiled* `emberjson.mojoc` built with Mojo `1.0.0`, and the\nnightly compiler hard-errors on it:\n\n    error: Mojo precompiled file is incompatible with the current version of the\n    Mojo compiler. Precompiled file '.../emberjson.mojoc' version 1.0.0 is older\n    than compiler version 1.1.0.dev2026082905.\n\nSince this tin must build on *both* `default` (nightly) and `stable`, the parser\nlives here instead. It is deliberately small: Iceberg metadata JSON is at most a\nfew hundred KB.\n\nDesign: an **arena DOM**. Every value is a `JsonNode` in `Json.nodes`, and\ncontainers refer to their children by index. Recursive Mojo data types are\nawkward; integer indices are not.\n\nNumbers are the one place correctness really bites. Snapshot ids, sequence\nnumbers and `last-updated-ms` are signed 64-bit and must survive a parse →\nserialize round trip *exactly*, so integers are accumulated into `Int64` digit\nby digit and are never routed through `Float64`. A number is only treated as a\nfloating-point value when it actually carries a `.`, an `e` or an `E`. An\ninteger outside 64 bits keeps its text, and reading it as an integer raises.",
    "aliases": [
     {
      "name": "JSON_NULL",
@@ -2606,7 +2606,8 @@
       },
       {
        "name": "s",
-       "type": "String"
+       "type": "String",
+       "summary": "The text of a string, or of an integer that does not fit `i`."
       },
       {
        "name": "keys",
@@ -2922,7 +2923,16 @@
      "overloads": [
       {
        "signature": "def parse_int64(s: String) -> Int64",
-       "summary": "Exact decimal → Int64, including `-9223372036854775808`."
+       "summary": "Exact decimal → Int64, including `-9223372036854775808`. Raises when it does not fit."
+      }
+     ]
+    },
+    {
+     "name": "fits_int64",
+     "overloads": [
+      {
+       "signature": "def fits_int64(s: String) -> Bool",
+       "summary": "Whether a decimal integer is in range."
       }
      ]
     },
@@ -10200,7 +10210,7 @@
   {
    "path": "iceberg.util",
    "summary": "The three things a writer needs from outside itself: the wall clock, a random 64-bit number, and a UUID.",
-   "description": "Mojo's `std.time` only exposes monotonic counters, so `last-updated-ms` and a\nsnapshot's `timestamp-ms` come from `clock_gettime(CLOCK_REALTIME)` directly.\nSnapshot ids are \"a random long\" in the spec's words, and every file this\nlibrary writes is named with a version 4 UUID. Both are read from the\noperating system (`/dev/urandom`), not drawn from `std.random`: that\ngenerator starts from the same state in every process unless something seeds\nit, so two processes committing to one table at once would draw the same\nsnapshot ids and file names and overwrite each other's manifest lists.",
+   "description": "Mojo's `std.time` only exposes monotonic counters, so `last-updated-ms` and a\nsnapshot's `timestamp-ms` come from `clock_gettime(CLOCK_REALTIME)` directly.\nSnapshot ids are \"a random long\" in the spec's words, and every file this\nlibrary writes is named with a version 4 UUID. Both are read from the\noperating system (`/dev/urandom`), not drawn from `std.random`: that\ngenerator starts from the same state in every process unless something seeds\nit, so two processes committing to one table at once would draw the same\nsnapshot ids and file names and overwrite each other's manifest lists.\n\n`url_encode` is here because both the REST catalog and its OAuth2 client use it.",
    "functions": [
     {
      "name": "now_ms",
@@ -10245,6 +10255,15 @@
       {
        "signature": "def zero_pad(v: Int, width: Int) -> String",
        "summary": "`5, 5` -> `00005`, the way Java names metadata files."
+      }
+     ]
+    },
+    {
+     "name": "url_encode",
+     "overloads": [
+      {
+       "signature": "def url_encode(s: String) -> String",
+       "summary": "Percent-encode everything outside the unreserved set."
       }
      ]
     }
@@ -10964,6 +10983,521 @@
    ]
   },
   {
+   "path": "iceberg.view",
+   "summary": "View metadata: the types, their validation, and the JSON files.",
+   "description": "A view is a named query. Its metadata file (view spec, format version 1) holds\nthe schemas and versions the view has had, which version is current, and for\neach version one SQL text per engine dialect:\n\n```mojo\nvar view = read_view_metadata(io, \"s3://b/db/v/metadata/00001-….gz.metadata.json\")\nfor r in view.current_version().representations:\n    if case .some(q) = r.sql():\n        print(q.dialect, q.sql)\n```\n\nThis covers what iceberg-cpp 0.5.0 has for views and, like it, stops there: no\ncatalog here creates, loads, lists or replaces a view, and nothing builds a new\nversion or trims the history. The properties that govern those\n(`version.history.num-entries`, `replace.drop-dialect.allowed`) are only read.\n\nReading is strict about shape (a missing or mistyped field, an integer that\ndoes not fit, a repeated schema or version id, an invalid schema) and lenient\nabout references: a current version, or a version's schema, that is not in the\nfile is an error when it is asked for, not when the file is read. Two SQL texts\nfor one dialect are kept as they are. Fields the spec does not define are\ndropped.\n\nA representation of a type other than `sql` is remembered by its type only, so\nmetadata that has one can be read but not written: writing would lose it.",
+   "aliases": [
+    {
+     "name": "VIEW_FORMAT_VERSION",
+     "value": "1",
+     "summary": "The one view format version there is."
+    },
+    {
+     "name": "SQL_REPRESENTATION_TYPE",
+     "value": "String(\"sql\")"
+    },
+    {
+     "name": "VERSION_HISTORY_SIZE",
+     "value": "String(\"version.history.num-entries\")"
+    },
+    {
+     "name": "DEFAULT_VERSION_HISTORY_SIZE",
+     "value": "10"
+    },
+    {
+     "name": "REPLACE_DROP_DIALECT_ALLOWED",
+     "value": "String(\"replace.drop-dialect.allowed\")"
+    },
+    {
+     "name": "VIEW_METADATA_COMPRESSION",
+     "value": "String(\"write.metadata.compression-codec\")"
+    },
+    {
+     "name": "DEFAULT_VIEW_METADATA_COMPRESSION",
+     "value": "String(\"gzip\")"
+    },
+    {
+     "name": "VIEW_WRITE_METADATA_LOCATION",
+     "value": "String(\"write.metadata.path\")"
+    },
+    {
+     "name": "VIEW_COMMENT",
+     "value": "String(\"comment\")"
+    }
+   ],
+   "structs": [
+    {
+     "name": "SqlViewRepresentation",
+     "signature": "struct SqlViewRepresentation",
+     "summary": "The view's query in one engine's SQL.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "sql",
+       "type": "String"
+      },
+      {
+       "name": "dialect",
+       "type": "String",
+       "summary": "The engine the SQL is written for, such as `spark` or `trino`."
+      }
+     ]
+    },
+    {
+     "name": "UnknownViewRepresentation",
+     "signature": "struct UnknownViewRepresentation",
+     "summary": "A representation of a type this build does not know: its type only.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "type",
+       "type": "String"
+      }
+     ]
+    },
+    {
+     "name": "ViewRepresentation",
+     "signature": "struct ViewRepresentation",
+     "summary": "One way a version's query is written down: SQL, or a type unknown here.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var value: SqlViewRepresentation)"
+        },
+        {
+         "signature": "def __init__(out self, var value: UnknownViewRepresentation)"
+        }
+       ]
+      },
+      {
+       "name": "__eq__",
+       "overloads": [
+        {
+         "signature": "def __eq__(self, other: Self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "sql",
+       "overloads": [
+        {
+         "signature": "def sql(self) -> Optional[SqlViewRepresentation]",
+         "summary": "The SQL representation, or `None` if this is not one."
+        }
+       ]
+      },
+      {
+       "name": "type",
+       "overloads": [
+        {
+         "signature": "def type(self) -> String",
+         "summary": "`sql`, or the unknown type's name."
+        }
+       ]
+      },
+      {
+       "name": "from_json",
+       "overloads": [
+        {
+         "signature": "def from_json(doc: Json, i: Int) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "to_json",
+       "overloads": [
+        {
+         "signature": "def to_json(self) -> String",
+         "summary": "Raises for an unknown type, whose content was not kept."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ViewVersion",
+     "signature": "struct ViewVersion",
+     "summary": "The view's definition at one point in time. Never changed once made.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "version_id",
+       "type": "Int"
+      },
+      {
+       "name": "schema_id",
+       "type": "Int"
+      },
+      {
+       "name": "timestamp_ms",
+       "type": "Int64",
+       "summary": "When the version was created."
+      },
+      {
+       "name": "summary",
+       "type": "Dict[String, String]",
+       "summary": "About the version, such as `engine-name` and `engine-version`."
+      },
+      {
+       "name": "representations",
+       "type": "List[ViewRepresentation]"
+      },
+      {
+       "name": "default_catalog",
+       "type": "Optional[String]",
+       "summary": "The catalog of a table the query names without one. `None` is the catalog the view is in."
+      },
+      {
+       "name": "default_namespace",
+       "type": "List[String]",
+       "summary": "The namespace of a table the query names without one."
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, version_id: Int = Int(0), schema_id: Int = Int(0), timestamp_ms: Int64 = Int64(0), var summary: Dict[String, String] = Dict(), var representations: List[ViewRepresentation] = List(), var default_catalog: Optional[String] = None, var default_namespace: List[String] = List())"
+        }
+       ]
+      },
+      {
+       "name": "__eq__",
+       "overloads": [
+        {
+         "signature": "def __eq__(self, other: Self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "from_json",
+       "overloads": [
+        {
+         "signature": "def from_json(doc: Json, i: Int) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "to_json",
+       "overloads": [
+        {
+         "signature": "def to_json(self) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ViewHistoryEntry",
+     "signature": "struct ViewHistoryEntry",
+     "summary": "One change of the current version. Rolling back adds another entry.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "timestamp_ms",
+       "type": "Int64"
+      },
+      {
+       "name": "version_id",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "from_json",
+       "overloads": [
+        {
+         "signature": "def from_json(doc: Json, i: Int) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "to_json",
+       "overloads": [
+        {
+         "signature": "def to_json(self) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ViewProperties",
+     "signature": "struct ViewProperties",
+     "summary": "A view's properties: a string map, with typed reads of the known ones.",
+     "description": "`configs` is what is in the file; a default never gets into it.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "configs",
+       "type": "Dict[String, String]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var configs: Dict[String, String] = Dict())"
+        }
+       ]
+      },
+      {
+       "name": "__eq__",
+       "overloads": [
+        {
+         "signature": "def __eq__(self, other: Self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "version_history_size",
+       "overloads": [
+        {
+         "signature": "def version_history_size(self) -> Int",
+         "summary": "`version.history.num-entries`: how many versions to keep. Raises if it is not a 32-bit integer."
+        }
+       ]
+      },
+      {
+       "name": "replace_drop_dialect_allowed",
+       "overloads": [
+        {
+         "signature": "def replace_drop_dialect_allowed(self) -> Bool",
+         "summary": "`replace.drop-dialect.allowed`: whether replacing the view may lose a dialect it had. Anything but `true` is false."
+        }
+       ]
+      },
+      {
+       "name": "metadata_compression",
+       "overloads": [
+        {
+         "signature": "def metadata_compression(self) -> String",
+         "summary": "`write.metadata.compression-codec`: `gzip` or `none`."
+        }
+       ]
+      },
+      {
+       "name": "write_metadata_location",
+       "overloads": [
+        {
+         "signature": "def write_metadata_location(self) -> String",
+         "summary": "`write.metadata.path`: the directory for metadata files; `\"\"` is `metadata` under the view's location."
+        }
+       ]
+      },
+      {
+       "name": "comment",
+       "overloads": [
+        {
+         "signature": "def comment(self) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ViewMetadata",
+     "signature": "struct ViewMetadata",
+     "summary": "A parsed view metadata file.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "format_version",
+       "type": "Int"
+      },
+      {
+       "name": "view_uuid",
+       "type": "String"
+      },
+      {
+       "name": "location",
+       "type": "String"
+      },
+      {
+       "name": "schemas",
+       "type": "List[Schema]"
+      },
+      {
+       "name": "current_version_id",
+       "type": "Int"
+      },
+      {
+       "name": "versions",
+       "type": "List[ViewVersion]"
+      },
+      {
+       "name": "version_log",
+       "type": "List[ViewHistoryEntry]"
+      },
+      {
+       "name": "properties",
+       "type": "ViewProperties"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "__eq__",
+       "overloads": [
+        {
+         "signature": "def __eq__(self, other: Self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "validate",
+       "overloads": [
+        {
+         "signature": "def validate(self)",
+         "summary": "Raise unless the format version is 1, schema and version ids are unique, and each schema has unique field ids and names, no required field of type `unknown`, and identifier fields that can be ones.",
+         "description": "References to a version or schema that is not there, and two SQL texts\nfor one dialect, are allowed: existing files have them."
+        }
+       ]
+      },
+      {
+       "name": "current_version",
+       "overloads": [
+        {
+         "signature": "def current_version(self) -> ViewVersion"
+        }
+       ]
+      },
+      {
+       "name": "version_by_id",
+       "overloads": [
+        {
+         "signature": "def version_by_id(self, id: Int) -> ViewVersion"
+        }
+       ]
+      },
+      {
+       "name": "current_schema",
+       "overloads": [
+        {
+         "signature": "def current_schema(self) -> Schema",
+         "summary": "The schema of the current version."
+        }
+       ]
+      },
+      {
+       "name": "schema_by_id",
+       "overloads": [
+        {
+         "signature": "def schema_by_id(self, id: Int) -> Schema"
+        }
+       ]
+      },
+      {
+       "name": "parse",
+       "overloads": [
+        {
+         "signature": "def parse(text: String) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "from_json",
+       "overloads": [
+        {
+         "signature": "def from_json(doc: Json, i: Int) -> Self",
+         "summary": "Parse and `validate`."
+        }
+       ]
+      },
+      {
+       "name": "to_json",
+       "overloads": [
+        {
+         "signature": "def to_json(self) -> String",
+         "summary": "Raises if a version, current or not, has a representation of an unknown type."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "is_sql_representation_type",
+     "overloads": [
+      {
+       "signature": "def is_sql_representation_type(type: String) -> Bool",
+       "summary": "Whether a representation's `type` means SQL: `sql`, in any ASCII case."
+      }
+     ]
+    },
+    {
+     "name": "new_view_metadata_location",
+     "overloads": [
+      {
+       "signature": "def new_view_metadata_location(metadata: ViewMetadata, version: Int) -> String",
+       "summary": "A fresh location for the view's metadata file number `version`: `00001-<uuid>.gz.metadata.json`, in `write.metadata.path` or else in `metadata` under the view's location. The name carries the codec, so it is `.metadata.json` when `write.metadata.compression-codec` is `none`."
+      }
+     ]
+    },
+    {
+     "name": "read_view_metadata",
+     "overloads": [
+      {
+       "signature": "def read_view_metadata(io: FileIO, location: String) -> ViewMetadata",
+       "summary": "Read one view metadata file, un-gzipping it if its name says so."
+      }
+     ]
+    },
+    {
+     "name": "write_view_metadata",
+     "overloads": [
+      {
+       "signature": "def write_view_metadata(io: FileIO, metadata: ViewMetadata, location: String)",
+       "summary": "Validate the metadata and write it to a new file, gzipped if the name says so; `new_view_metadata_location` makes such a name. Raises if the file exists, as far as the storage can tell (see `FileIO.write_new`)."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "iceberg.wire",
    "summary": "The byte primitives of iceberg's own wire form for data file entries.",
    "description": "`DataFile.encode` / `DataFile.decode` (and `Datum`'s and `ColumnMetrics`'\nin them) send a data file entry from one process to another without writing\na manifest: a worker writes Parquet files and returns their entries, and\nanother process commits them. That form is built out of these:\n\n* an integer is 8 bytes, little-endian two's complement (`Int`, `Int64`);\n* a `Float64` is its 8 IEEE 754 bytes, little-endian, NaN payloads kept;\n* a `UInt8` is one byte, and a `Bool` one byte, 0 or 1;\n* a byte string is its length as an integer, then the bytes; a `String` is\n  a byte string of its UTF-8;\n* a list is its length as an integer, then each element.\n\nThe layout of a `DataFile` is versioned: its first byte is\n`iceberg.manifest.DATA_FILE_WIRE_VERSION`, and a reader refuses a version it\ndoesn't know rather than misreading it, so two builds that disagree say so. Every read is\nbounds-checked, and a length that doesn't fit what's left raises, so a\ntruncated or corrupt buffer is an error, never a read past the end.\n\nThe signatures follow one shape, `encode(self, mut out: List[UInt8])` and\n`@staticmethod decode(buf: Span[UInt8, _], mut pos: Int) raises -> Self`,\nwhich is the shape of dista's `Codec` trait. iceberg doesn't depend on\ndista, so its types don't declare `Codec`; a wrapper that does is two\none-line methods (orca's `orca.tables.DataFiles` is one).",
@@ -11577,7 +12111,7 @@
   {
    "path": "iceberg.catalog.filesystem",
    "summary": "Filesystem tables: a table is a directory, no catalog service involved.",
-   "description": "<table>/metadata/version-hint.text     -> \"4\"\n    <table>/metadata/v4.metadata.json      (or 00004-<uuid>.metadata.json)\n    <table>/metadata/snap-<id>-<n>-<uuid>.avro\n    <table>/data/...\n\n`version-hint.text` is the fast path. When it is absent — the layout every\ncatalog-backed writer produces, including the fixtures in this repo — the\nnewest metadata file is found by listing the directory and taking the highest\nversion prefix, which is the same rule the reference implementations use.\n\nGzipped metadata (`*.gz.metadata.json`) is supported: gzip is a nine-byte\nheader, a raw deflate stream and an eight-byte trailer, and the header and\ntrailer are parsed here — `deflate.mojo` decodes the stream between them.",
+   "description": "<table>/metadata/version-hint.text     -> \"4\"\n    <table>/metadata/v4.metadata.json      (or 00004-<uuid>.metadata.json)\n    <table>/metadata/snap-<id>-<n>-<uuid>.avro\n    <table>/data/...\n\n`version-hint.text` is the fast path. When it is absent — the layout every\ncatalog-backed writer produces, including the fixtures in this repo — the\nnewest metadata file is found by listing the directory and taking the highest\nversion prefix, which is the same rule the reference implementations use.\n\nGzipped metadata (`*.gz.metadata.json`) is supported, through `deflate.mojo`,\nwhich checks each member's CRC-32 and length.",
    "aliases": [
     {
      "name": "VERSION_HINT",
@@ -12070,15 +12604,6 @@
    ],
    "functions": [
     {
-     "name": "gunzip",
-     "overloads": [
-      {
-       "signature": "def gunzip(data: List[UInt8]) -> List[UInt8]",
-       "summary": "Decompress a gzip member. Only the deflate method is defined by RFC 1952."
-      }
-     ]
-    },
-    {
      "name": "read_metadata_file",
      "overloads": [
       {
@@ -12525,7 +13050,8 @@
        "overloads": [
         {
          "signature": "def drop_table(mut self, namespace: String, name: String)",
-         "summary": "Delete the Glue table. As in PyIceberg, the data and metadata files stay where they are."
+         "summary": "Delete the Glue table, if it is an Iceberg one. As in PyIceberg, the data and metadata files stay where they are; they need not be readable.",
+         "description": "`DeleteTable` takes no condition, so the table is looked at first\n(`GetTable`)."
         }
        ]
       },
@@ -12735,6 +13261,247 @@
    ]
   },
   {
+   "path": "iceberg.catalog.oauth2",
+   "summary": "OAuth2 for the REST catalog: getting a token, keeping it fresh, and the narrower tokens a catalog hands out for single tables.",
+   "description": "The properties are Iceberg Java's: `credential` (`client-id:client-secret`, or\nonly a secret), `scope` (default `catalog`), `oauth2-server-uri` (default\n`v1/oauth/tokens` under the catalog), `audience`, `resource`,\n`token-refresh-enabled`, `token-exchange-enabled`, `token-expires-in-ms`, and\niceberg-cpp's `rest.auth.oauth2.trust-server-uri`.\n\nThere is no background thread. The token is looked at before each request and\nreplaced once nine tenths of its life, or all but its last five minutes, are\nover. A refresh exchanges the current token for a new one (RFC 8693) and falls\nback to the client credentials if that is refused, or if the token has already\nexpired.",
+   "aliases": [
+    {
+     "name": "TOKEN_ENDPOINT",
+     "value": "String(\"v1/oauth/tokens\")"
+    },
+    {
+     "name": "TOKEN_EXCHANGE",
+     "value": "String(\"urn:ietf:params:oauth:grant-type:token-exchange\")"
+    },
+    {
+     "name": "TOKEN_TYPE",
+     "value": "String(\"urn:ietf:params:oauth:token-type:\")"
+    },
+    {
+     "name": "ACCESS_TOKEN",
+     "value": "(TOKEN_TYPE + StringSpan(\"access_token\"))"
+    },
+    {
+     "name": "TRUST_SERVER_URI",
+     "value": "String(\"rest.auth.oauth2.trust-server-uri\")"
+    },
+    {
+     "name": "SERVER_URI",
+     "value": "String(\"oauth2-server-uri\")"
+    },
+    {
+     "name": "MAX_REFRESH_WINDOW_MS",
+     "value": "Int64(300000)"
+    },
+    {
+     "name": "REFRESH_RETRY_MS",
+     "value": "Int64(30000)"
+    },
+    {
+     "name": "NEVER",
+     "value": "Int64.max"
+    }
+   ],
+   "structs": [
+    {
+     "name": "OAuth2Config",
+     "signature": "struct OAuth2Config",
+     "summary": "The OAuth2 properties of a REST catalog.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "properties",
+       "type": "Dict[String, String]",
+       "summary": "Only the OAuth2 ones, and only those somebody set."
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "apply_properties",
+       "overloads": [
+        {
+         "signature": "def apply_properties(mut self, props: Dict[String, String])",
+         "summary": "Take the client's own OAuth2 properties."
+        }
+       ]
+      },
+      {
+       "name": "apply_server",
+       "overloads": [
+        {
+         "signature": "def apply_server(mut self, defaults: Dict[String, String], overrides: Dict[String, String], catalog_uri: String)",
+         "summary": "Merge a `GET /v1/config` response: `defaults` fill gaps, and `overrides` win.",
+         "description": "With `rest.auth.oauth2.trust-server-uri` false the token endpoint\nstays the client's. The client secret goes to that endpoint, so an\nHTTPS catalog may not move it to plain HTTP either."
+        }
+       ]
+      },
+      {
+       "name": "credential",
+       "overloads": [
+        {
+         "signature": "def credential(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "scope",
+       "overloads": [
+        {
+         "signature": "def scope(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "refresh_enabled",
+       "overloads": [
+        {
+         "signature": "def refresh_enabled(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "exchange_enabled",
+       "overloads": [
+        {
+         "signature": "def exchange_enabled(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "default_lifetime_ms",
+       "overloads": [
+        {
+         "signature": "def default_lifetime_ms(self) -> Int64",
+         "summary": "How long a token lasts when its response does not say."
+        }
+       ]
+      },
+      {
+       "name": "endpoint",
+       "overloads": [
+        {
+         "signature": "def endpoint(self, catalog_uri: String) -> String",
+         "summary": "The token endpoint; a relative one is under the catalog's URI."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "TokenResponse",
+     "signature": "struct TokenResponse",
+     "summary": "A successful answer from a token endpoint.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "access_token",
+       "type": "String"
+      },
+      {
+       "name": "issued_token_type",
+       "type": "String"
+      },
+      {
+       "name": "lifetime_ms",
+       "type": "Int64",
+       "summary": "From `expires_in`, or a JWT's own `exp`; -1 when neither is there."
+      }
+     ],
+     "functions": [
+      {
+       "name": "parse",
+       "overloads": [
+        {
+         "signature": "def parse(body: String) -> Self",
+         "summary": "The body is never quoted in an error: it holds a token."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "OAuth2Session",
+     "signature": "struct OAuth2Session",
+     "summary": "The tokens one catalog holds. Copies of a `RestCatalog` share it, and a lock makes it safe to use from several threads: they wait for one refresh rather than each doing their own.",
+     "traits": [
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "bearer",
+       "overloads": [
+        {
+         "signature": "def bearer(mut self, config: OAuth2Config, catalog_uri: String, static_token: String, client: HttpClient, table_url: String = \"\") -> String",
+         "summary": "The bearer token for the next request, or \"\" for none: the table's own when `table_url` names one that has it, else the catalog's."
+        }
+       ]
+      },
+      {
+       "name": "note_table",
+       "overloads": [
+        {
+         "signature": "def note_table(mut self, config: OAuth2Config, static_token: String, table_url: String, table_config: Dict[String, String])",
+         "summary": "Remember the token a table's `config` carries, or that it has none.",
+         "description": "`token` comes first, then the typed tokens in Java's order of\npreference; those are exchanged when a commit first needs one."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "jwt_expiry_ms",
+     "overloads": [
+      {
+       "signature": "def jwt_expiry_ms(token: String) -> Int64",
+       "summary": "The `exp` of a JWT, in milliseconds since the epoch, or -1. The signature is the server's to check, not a client's."
+      }
+     ]
+    },
+    {
+     "name": "fetch_token",
+     "overloads": [
+      {
+       "signature": "def fetch_token(client: HttpClient, url: String, config: OAuth2Config) -> TokenResponse",
+       "summary": "The `client_credentials` grant."
+      }
+     ]
+    },
+    {
+     "name": "exchange_token",
+     "overloads": [
+      {
+       "signature": "def exchange_token(client: HttpClient, url: String, config: OAuth2Config, bearer: String, subject: String, subject_type: String, actor: String = \"\", actor_type: String = \"\") -> TokenResponse",
+       "summary": "The token exchange grant: `subject` for a new token, on behalf of `actor` when there is one."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "iceberg.catalog.rest",
    "summary": "Iceberg REST catalog — URLs, headers, responses, and the socket.",
    "description": "The socket is objectstore.mojo's `HttpClient`, a libcurl-backed client behind a\nfixed-arity C shim. It exists because no Mojo HTTP package resolves from conda\non either of this repo's environments (floki, flare, lightbug-http and\nfire-http were all tried; all reported \"no candidates were found\"), and an\nIceberg REST catalog is HTTPS or nothing.\n\nThree layers, separable and separately tested:\n\n* `RestCatalogConfig` builds the URLs and headers for `GET /v1/config`,\n  `loadTable`, `listNamespaces` and `listTables`, including the `prefix` a\n  config response can prepend to every subsequent path, bearer authorization,\n  and the `X-Iceberg-Access-Delegation: vended-credentials` header.\n* `LoadTableResult` parses a `loadTable` response body — the inline\n  `metadata`, its `metadata-location`, per-table `config`, and\n  `storage-credentials` — into a real `TableMetadata`.\n* `RestCatalog` puts a client behind them, maps HTTP status codes onto Iceberg\n  error types, and hands back a `Table` whose `FileIO` is already configured\n  with whatever the catalog vended.",
@@ -12879,6 +13646,11 @@
       {
        "name": "signer",
        "type": "AwsSigner"
+      },
+      {
+       "name": "oauth2",
+       "type": "OAuth2Config",
+       "summary": "How `RestCatalog` obtains and renews a token (`with_credential`)."
       }
      ],
      "functions": [
@@ -12895,6 +13667,16 @@
        "overloads": [
         {
          "signature": "def with_token(mut self, var token: String)"
+        }
+       ]
+      },
+      {
+       "name": "with_credential",
+       "overloads": [
+        {
+         "signature": "def with_credential(mut self, var credential: String, var scope: String = \"\")",
+         "summary": "Log in with OAuth2 client credentials (`client-id:client-secret`), for `scope` or else `catalog`.",
+         "description": "`RestCatalog` obtains the token, and renews it before it expires. It\nis used instead of a `with_token` one."
         }
        ]
       },
@@ -12920,7 +13702,7 @@
        "overloads": [
         {
          "signature": "def apply_properties(mut self, props: Dict[String, String])",
-         "summary": "PyIceberg's REST catalog properties: `token`, `warehouse`, and `rest.sigv4-enabled` with `rest.signing-name` (default `execute-api`; `glue` for Glue's Iceberg endpoint), `rest.signing-region` and the `client.*` credentials (see `iceberg.catalog.aws`)."
+         "summary": "PyIceberg's REST catalog properties: `token`, `warehouse`, the OAuth2 ones (`credential`, `scope`, `oauth2-server-uri` and the rest; see `iceberg.catalog.oauth2`), and `rest.sigv4-enabled` with `rest.signing-name` (default `execute-api`; `glue` for Glue's Iceberg endpoint), `rest.signing-region` and the `client.*` credentials (see `iceberg.catalog.aws`)."
         }
        ]
       },
@@ -12969,7 +13751,16 @@
        "name": "headers",
        "overloads": [
         {
-         "signature": "def headers(self) -> List[Header]"
+         "signature": "def headers(self) -> List[Header]",
+         "summary": "The headers of every request, with the `with_token` token. A `RestCatalog` puts the token of its OAuth2 session there instead."
+        }
+       ]
+      },
+      {
+       "name": "headers_with",
+       "overloads": [
+        {
+         "signature": "def headers_with(self, bearer: String) -> List[Header]"
         }
        ]
       },
@@ -12987,7 +13778,7 @@
        "overloads": [
         {
          "signature": "def apply_config(mut self, body: String)",
-         "summary": "Absorb a `GET /v1/config` response: `overrides`, `defaults`, `prefix`."
+         "summary": "Absorb a `GET /v1/config` response: `prefix`, `token` and the OAuth2 properties, from `overrides` and then `defaults`."
         }
        ]
       },
@@ -13015,7 +13806,7 @@
      "name": "RestCatalog",
      "signature": "struct RestCatalog",
      "summary": "An Iceberg REST catalog reachable over HTTP(S).",
-     "description": "```mojo\nvar cat = RestCatalog(\"https://catalog.example.com\")\ncat.config.with_token(token)\ncat.config.vend_credentials = True\ncat.connect()                        # GET /v1/config, absorb the prefix\nvar t = cat.load_table(\"db\", \"orders\")\n```\n\n`connect()` is separate from construction because it does I/O, and a caller\nthat already knows the prefix (or is talking to a server without one) can\nskip it.",
+     "description": "```mojo\nvar cat = RestCatalog(\"https://catalog.example.com\")\ncat.config.with_token(token)         # or with_credential(\"id:secret\")\ncat.config.vend_credentials = True\ncat.connect()                        # GET /v1/config, absorb the prefix\nvar t = cat.load_table(\"db\", \"orders\")\n```\n\n`connect()` is separate from construction because it does I/O, and a caller\nthat already knows the prefix (or is talking to a server without one) can\nskip it.",
      "traits": [
       "Copyable",
       "Movable"
@@ -13033,6 +13824,11 @@
        "name": "io",
        "type": "FileIO",
        "summary": "The `FileIO` template every loaded table starts from — rebases and storage properties set here survive into each table."
+      },
+      {
+       "name": "auth",
+       "type": "ArcPointer[OAuth2Session]",
+       "summary": "The OAuth2 tokens; copies of this catalog share them."
       }
      ],
      "functions": [
@@ -13245,15 +14041,6 @@
      ]
     },
     {
-     "name": "url_encode",
-     "overloads": [
-      {
-       "signature": "def url_encode(s: String) -> String",
-       "summary": "Percent-encode everything outside the unreserved set."
-      }
-     ]
-    },
-    {
      "name": "rest_error",
      "overloads": [
       {
@@ -13278,7 +14065,7 @@
   {
    "path": "iceberg.catalog.sql",
    "summary": "A JDBC-style SQL catalog, over sqlite.mojo or postgres.mojo — the schema and semantics PyIceberg's `SqlCatalog` uses.",
-   "description": "Which backend answers is the URI's business and nothing else's:\n`sqlite:///catalog.db` opens a file, `postgresql://user@host/db` opens a\nserver, and every method below is the same either way. See `_sqldriver` for\nwhat that costs (placeholder rewriting, and one predicate over SQLSTATEs).\n\nOver **sqlite** this is a development catalog: local, single-process, and test\nparity with PyIceberg, whose quickstart default is exactly this — a\nSQLite-backed `SqlCatalog` — and which is what iceberg-rs.mojo's own fixtures\nalready use as an oracle. Over **PostgreSQL** the same catalog is deployable:\n`iceberg_tables` and `iceberg_namespace_properties` are the tables PyIceberg's\n`SqlCatalog` and the Java `JdbcCatalog` both use, the guarded `UPDATE` is a\nreal transaction against a real server, and many writers may share it. A\ndatabase this catalog creates opens cleanly in PyIceberg's `SqlCatalog` and\nvice versa, on either engine: same two tables, same column names, same\noptimistic-concurrency guard.\n\n    iceberg_tables (\n        catalog_name, table_namespace, table_name,   -- primary key\n        metadata_location, previous_metadata_location\n    )\n    iceberg_namespace_properties (\n        catalog_name, namespace, property_key,        -- primary key\n        property_value\n    )\n\nNamespaces are dot-joined strings (`'db.sub'`); a nested namespace is a prefix\nof a longer one, matched with a `LIKE ... ESCAPE '!'` pattern the same way\nPyIceberg escapes `%`, `_` and the escape character itself.\n\nThe commit path is the one part of this file that is not shared with the\nsibling catalogs: unlike `FilesystemCatalog` (whose optimistic concurrency\ncompares the newest file a directory listing turns up) and `RestCatalog`\n(whose server enforces `assert-ref-snapshot-id`), a SQL catalog's source of\ntruth is one row, and the swap is a guarded\n\n    UPDATE iceberg_tables SET metadata_location = <new>\n    WHERE ... AND metadata_location = <the value this attempt read>\n\nexactly PyIceberg's guard. Zero rows affected means somebody else's commit\nalready moved the pointer; this reloads and retries like the REST catalog's\n409 handling, and raises a commit-failed error when retries run out. Manifest\nwriting, data-file writing and metadata JSON serialization are the same\n`prepare_append` / `prepare_delete` / `prepare_overwrite` /\n`prepare_dynamic_partition_overwrite` machinery `RestCatalog` uses — this\nfile only adds the row that names the current metadata file.",
+   "description": "Which backend answers is the URI's business and nothing else's:\n`sqlite:///catalog.db` opens a file, `postgresql://user@host/db` opens a\nserver, and every method below is the same either way. See `_sqldriver` for\nwhat that costs (placeholder rewriting, and one predicate over SQLSTATEs).\n\nOver **sqlite** this is a development catalog: local, single-process, and test\nparity with PyIceberg, whose quickstart default is exactly this — a\nSQLite-backed `SqlCatalog` — and which is what iceberg-rs.mojo's own fixtures\nalready use as an oracle. Over **PostgreSQL** the same catalog is deployable:\n`iceberg_tables` and `iceberg_namespace_properties` are the tables PyIceberg's\n`SqlCatalog` and the Java `JdbcCatalog` both use, the guarded `UPDATE` is a\nreal transaction against a real server, and many writers may share it. A\ndatabase this catalog creates opens cleanly in PyIceberg's `SqlCatalog` and\nvice versa, on either engine: same two tables, same column names, same\noptimistic-concurrency guard.\n\n    iceberg_tables (\n        catalog_name, table_namespace, table_name,   -- primary key\n        metadata_location, previous_metadata_location\n    )\n    iceberg_namespace_properties (\n        catalog_name, namespace, property_key,        -- primary key\n        property_value\n    )\n\nJava (its V1 schema) and newer PyIceberg can add a column to `iceberg_tables`,\n`iceberg_type`, and keep views in the same table: `'VIEW'` is a view, `'TABLE'`\nor NULL a table. This catalog has no view operations; it only makes sure that\nno table operation sees or changes a view's row (`_IS_TABLE`). It never adds\nthe column.\n\nNamespaces are dot-joined strings (`'db.sub'`); a nested namespace is a prefix\nof a longer one, matched with a `LIKE ... ESCAPE '!'` pattern the same way\nPyIceberg escapes `%`, `_` and the escape character itself.\n\nThe commit path is the one part of this file that is not shared with the\nsibling catalogs: unlike `FilesystemCatalog` (whose optimistic concurrency\ncompares the newest file a directory listing turns up) and `RestCatalog`\n(whose server enforces `assert-ref-snapshot-id`), a SQL catalog's source of\ntruth is one row, and the swap is a guarded\n\n    UPDATE iceberg_tables SET metadata_location = <new>\n    WHERE ... AND metadata_location = <the value this attempt read>\n\nexactly PyIceberg's guard. Zero rows affected means somebody else's commit\nalready moved the pointer; this reloads and retries like the REST catalog's\n409 handling, and raises a commit-failed error when retries run out. Manifest\nwriting, data-file writing and metadata JSON serialization are the same\n`prepare_append` / `prepare_delete` / `prepare_overwrite` /\n`prepare_dynamic_partition_overwrite` machinery `RestCatalog` uses — this\nfile only adds the row that names the current metadata file.",
    "aliases": [
     {
      "name": "NAMESPACE_EXISTS_PROPERTY",

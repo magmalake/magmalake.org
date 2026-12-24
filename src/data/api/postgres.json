@@ -1,10 +1,10 @@
 {
  "tin": "postgres",
- "version": "0.3.3",
- "rev": "324b2bb61e2e80327654abecf70fd4b2defbc50d",
+ "version": "0.4.6",
+ "rev": "0372a7ce8cc4d44307f1f9853c5e931e973bd313",
  "package": "postgres",
  "path": "src/postgres",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`postgres` — a PostgreSQL client for Mojo, over libpq.",
  "description": "Connections, parameterised statements, prepared statements, typed results,\ntransactions and ``COPY``, with every server error carrying its SQLSTATE.\nlibpq is loaded at run time from the conda-forge build in ``$CONDA_PREFIX``\n(which links OpenSSL, so ``sslmode=require`` works), and every C call lives\nbehind `postgres._ffi`.\n\n```mojo\nfrom postgres import Connection, Params, sqlstate_of\n\ndef main() raises:\n    var conn = Connection(\"postgresql://localhost/app?connect_timeout=5\")\n\n    _ = conn.execute(\n        \"CREATE TABLE IF NOT EXISTS people (\"\n        \"  id bigint primary key, name text not null, note text)\"\n    )\n    _ = conn.execute(\n        \"INSERT INTO people VALUES ($1, $2, $3)\",\n        Params().int64(1).text(\"Ada\").null(),\n    )\n\n    var res = conn.query(\n        \"SELECT id, name, note FROM people WHERE id >= $1\", Params().int64(1)\n    )\n    for row in res:\n        print(row.int64(\"id\"), row.text(\"name\"), row.is_null(\"note\"))\n\n    try:\n        _ = conn.execute(\"INSERT INTO people VALUES ($1, $2, $3)\",\n                         Params().int64(1).text(\"Ada\").null())\n    except e:\n        if sqlstate_of(e) == \"23505\":\n            print(\"already there\")\n```\n\n## What this tin promises\n\n**Text format on the wire.**  Parameters go out as text and results come back\nas text; `postgres.text` is the codec in both directions, and\n`result.Row`'s typed accessors are that codec applied to a cell.  Binary format\nis not implemented, so a `numeric` keeps every digit the server sent\n(`result.Row.numeric` hands back a `String`) and no value is ever silently\nrounded on the way through.\n\n**NULL is distinct from the empty string.**  libpq renders both as ``\"\"``.\n`result.Row.is_null` and `result.Row.opt_text` are the two ways to tell them\napart, and every typed accessor raises rather than inventing a zero value for a\nNULL cell.\n\n**No ORM and no async.**  One `Connection` is one `PGconn`, usable from one\nthread, and you write the SQL.\n\n**Pooling is opt-in and lives in `postgres.pool`.**  It is not re-exported\nhere, because it pulls in the `threads` tin for its mutex and condition\nvariable and a single-threaded caller should not carry that:\n\n```mojo\nfrom postgres.pool import ConnectionPool, PoolConfig\n\nvar pool = ConnectionPool(dsn, PoolConfig(max_size=8))\nwith pool.lease() as lease:\n    _ = lease.connection().execute(\"DELETE FROM sessions WHERE expires < now()\")\n```\n\n`pool.Lease` is what makes that safe to do from several threads: a connection\ngoes back into the pool only when nothing else is holding it, and a\n`Statement`, `Transaction` or COPY handle that outlives its `with` block costs\nthe connection rather than being handed to a second thread.  See\n`postgres.pool`.\n\n## Transactions and COPY\n\n`connection.Connection.begin` issues ``BEGIN`` and returns a\n`connection.Transaction` that **rolls back when it is destroyed** unless\n`connection.Transaction.commit` ran first -- so an early return or a raised\nerror leaves nothing behind rather than half a block.  Savepoints are\n`connection.Transaction.savepoint`, `connection.Transaction.rollback_to` and\n`connection.Transaction.release`; a savepoint is how a statement that failed\ninside a block is survived, because PostgreSQL otherwise refuses everything\nuntil the block ends.  Committing a block that has already failed raises\nSQLSTATE ``25P02`` rather than quietly rolling back the way the server would:\n\n```mojo\nvar tx = conn.begin()\n_ = tx.execute(\"INSERT INTO t VALUES ($1)\", Params().int64(1))\ntx.savepoint(\"maybe\")\ntry:\n    _ = tx.execute(\"INSERT INTO t VALUES ($1)\", Params().int64(1))\nexcept:\n    tx.rollback_to(\"maybe\")      # the duplicate is undone; the first row stays\ntx.commit()\n```\n\n``COPY`` is the bulk path -- no per-row parse, plan or round trip.\n`connection.Connection.copy_in` returns a `copy.CopyIn` to write rows into\n(`copyfmt.CopyEncoder` produces the bytes; `copy.CopyIn.finish` returns the\nrow count and is where a malformed row is reported), and\n`connection.Connection.copy_out` returns a `copy.CopyOut` to read them back\n(`copy.CopyOut.rows` pairs with `copyfmt.decode_row`).  Both handles clean up\nafter themselves if dropped, so an abandoned COPY leaves a usable connection:\n\n```mojo\nvar cp = conn.copy_in(\"COPY t (id, name) FROM STDIN\")\nvar enc = CopyEncoder()\nenc.row([Optional[String](\"1\"), Optional[String](\"Ada\")])\nenc.row([Optional[String](\"2\"), None])          # None is SQL NULL\ncp.write_rows(enc)\nprint(cp.finish(), \"rows\")                      # 2\n```\n\n**Typed accessors trust you, not the OID.**  `row.int64(\"n\")` parses the\ncell's text as an `int8` whatever the server called the column; a mismatch\nsurfaces as the codec's own error, naming the type and the text.\n`result.Result.column_oid` is there for callers who want to dispatch instead.\n\n## Errors\n\nEvery server error is raised as an `Error` whose message was formatted by\n`sqlstate.PostgresError`:\n\n```text\npostgres [SQLSTATE 23505] duplicate key value violates unique constraint \"people_pkey\"\n  DETAIL: Key (id)=(1) already exists.\n  SQL: INSERT INTO people VALUES ($1, $2, $3)\n```\n\nMojo 1.x can only raise a string, so the SQLSTATE travels *inside* the\nmessage; `sqlstate_of` reads it back out of a caught `Error`, and\n`connection.Connection.last_error` keeps the structured `sqlstate.PostgresError`\n-- severity, SQLSTATE, message, detail, hint, statement -- with its\n`is_unique_violation`-style predicates.\n\n## Modules\n\n- `postgres.connection` -- `Connection`, `Statement`, `Transaction`.\n- `postgres.pool` -- `ConnectionPool`, `Lease`, for a threaded service.  Not\n  re-exported; import it by name.\n- `postgres.copy` -- `CopyIn` and `CopyOut`, the ``COPY`` stream handles.\n- `postgres.result` -- `Result`, `Row` and the typed accessors.\n- `postgres.params` -- the `Params` builder for ``$1``-style parameters.\n- `postgres.config` -- `ConnectionConfig`, for callers who prefer typed fields\n  to a URI.\n- `postgres.sqlstate` -- `PostgresError`, `sqlstate_of`, the code constants.\n- `postgres.text` -- the text-format codec and the ``OID_*`` constants.\n- `postgres.copyfmt` -- the COPY text/CSV row codec.\n- `postgres._ffi` -- the libpq entry points.  Not for user code.",
  "modules": [
@@ -672,69 +672,6 @@
       }
      ]
     }
-   ],
-   "functions": [
-    {
-     "name": "drain_results",
-     "overloads": [
-      {
-       "signature": "def drain_results(conn: Int, cell: ArcPointer[_ConnCell], sql: String) -> Int",
-       "summary": "Collect every outstanding result, then report on the first one.",
-       "description": "This is how a ``COPY`` ends.  `LibpqFFI.PQgetResult` must be called until\nit returns ``0`` or the connection stays busy and every later command\nfails, so the drain happens **first, unconditionally** -- only then is the\nfirst result's status examined and, if it failed, raised.  A malformed\n``COPY`` row therefore surfaces as the server's own error (``22P02`` with\nits ``DETAIL``/``CONTEXT``) on a connection that is already clean.",
-       "args": [
-        {
-         "name": "conn",
-         "doc": "The connection handle."
-        },
-        {
-         "name": "cell",
-         "doc": "The connection's shared cell."
-        },
-        {
-         "name": "sql",
-         "doc": "The statement text, attached to any error raised."
-        }
-       ],
-       "raises": "Error: A `sqlstate.PostgresError` if the first result reports a\nfailure."
-      }
-     ]
-    },
-    {
-     "name": "drain_results_quietly",
-     "overloads": [
-      {
-       "signature": "def drain_results_quietly(conn: Int)",
-       "summary": "Collect and discard every outstanding result, reporting nothing.",
-       "description": "The destructor's half of `drain_results`: a handle that is dropped rather\nthan finished still has to leave the connection idle, and a destructor has\nnobody to raise to.",
-       "args": [
-        {
-         "name": "conn",
-         "doc": "The connection handle."
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "name": "discard_copy_quietly",
-     "overloads": [
-      {
-       "signature": "def discard_copy_quietly(conn: Int, status: Int)",
-       "summary": "End whatever COPY `status` says is in progress, and drain it, silently.",
-       "description": "A COPY holds the connection until it is finished one way or another, and\nthe way out depends on the direction: a ``COPY FROM STDIN`` is ended by\ntelling libpq the stream failed, while a ``COPY TO STDOUT`` can only be\nconsumed -- PostgreSQL offers no cancel for it.  This does whichever\napplies and then drains the results, so the connection comes back idle.\n\nUsed by the COPY destructors, which have nobody to raise to, and by\n`Connection.copy_in`/`Connection.copy_out` when the statement started a\nCOPY in the *other* direction.",
-       "args": [
-        {
-         "name": "conn",
-         "doc": "The connection handle."
-        },
-        {
-         "name": "status",
-         "doc": "`_ffi.PGRES_COPY_IN`, `_ffi.PGRES_COPY_OUT` or\n    `_ffi.PGRES_COPY_BOTH` -- the state the connection is in.  Any\n    other value only drains."
-        }
-       ]
-      }
-     ]
-    }
    ]
   },
   {
@@ -1077,7 +1014,7 @@
        "name": "bytes",
        "overloads": [
         {
-         "signature": "def bytes(ref self) -> Span[UInt8, origin_of(self._buf)]",
+         "signature": "def bytes(ref self) -> Span[UInt8, origin_of(self._buf[\"element\"])]",
          "summary": "A read-only view of the currently buffered bytes, without taking them."
         }
        ]
