@@ -1,15 +1,15 @@
 {
   "iceberg-mojo": {
-    "version": "0.16.0",
-    "commit": "15e109aecf22013c043ceb15599c1e0f19525e5e"
+    "version": "0.17.0",
+    "commit": "91a4c92798a75ac18bb43b1a2119d0cb9ed33d4f"
   },
   "parquet-mojo": {
-    "version": "0.17.0",
-    "commit": "bf775cfb8e51f6757d41e5b71890c5523da272e4"
+    "version": "0.17.1",
+    "commit": "480249b926d46b71fd1b5b0e1d7eaed2e1250797"
   },
   "parquet-full-mojo": {
-    "version": "0.4.0",
-    "commit": "bf775cfb8e51f6757d41e5b71890c5523da272e4",
+    "version": "0.4.1",
+    "commit": "480249b926d46b71fd1b5b0e1d7eaed2e1250797",
     "subdirectory": "full"
   },
   "avro-mojo": {
@@ -25,8 +25,8 @@
     "commit": "0d76aa7b672c85580f4d8c5de855772bc972d535"
   },
   "postgres-mojo": {
-    "version": "0.3.3",
-    "commit": "324b2bb61e2e80327654abecf70fd4b2defbc50d"
+    "version": "0.4.6",
+    "commit": "0372a7ce8cc4d44307f1f9853c5e931e973bd313"
   },
   "arrow-mlake-mojo": {
     "version": "0.2.1",
@@ -73,16 +73,16 @@
     "commit": "e391b04b0de1f0c1f5f1b5ab736d43d171e4d1f8"
   },
   "threads-mojo": {
-    "version": "0.6.1",
-    "commit": "f45e780a8de77278c140cee36904e46e93e0ca1c"
+    "version": "0.7.6",
+    "commit": "d75b7b6b69eea084b1b86239c704f93cc6d13a13"
   },
   "lint-mojo": {
     "version": "0.1.4",
     "commit": "5799cd56eca15ad142a9c8ba300ad45c5eca96f4"
   },
   "k8s-mojo": {
-    "version": "0.1.2",
-    "commit": "6cb83ce08e02234873f2d09c7501208eedb5589f"
+    "version": "0.2.6",
+    "commit": "f73e6bf12bd98ae0caa1cbe009d85376b820f925"
   },
   "iceberg-rs-mojo": {
     "version": "0.1.3",
@@ -93,8 +93,8 @@
     "commit": "bcaa7161e757748a1310a213e123bf8810ff7e96"
   },
   "flare_mlake": {
-    "version": "0.13.2",
-    "commit": "b1371866a7844afefe86b25eb8af58aaa9d3fa6c"
+    "version": "0.16.2",
+    "commit": "a60937f84aa34d9d081cb7ffbd97dc2e00518b54"
   },
   "mozz_mlake": {
     "version": "0.2.2",

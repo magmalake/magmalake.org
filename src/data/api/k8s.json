@@ -1,16 +1,16 @@
 {
  "tin": "k8s",
- "version": "0.1.2",
- "rev": "6cb83ce08e02234873f2d09c7501208eedb5589f",
+ "version": "0.2.6",
+ "rev": "f73e6bf12bd98ae0caa1cbe009d85376b820f925",
  "package": "k8s",
  "path": "src/k8s",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
- "summary": "k8s: a small Kubernetes client for Mojo.",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`k8s`: a small Kubernetes client for Mojo.",
  "description": "Create, get, delete, list and watch Pods, Services and Jobs, authenticated\nin a pod with its service account or from a kubeconfig:\n\n```mojo\nfrom k8s import Client, Config, PODS\n\nvar k = Client(Config.load())\nvar pods = k.list(PODS, \"orca.run=7\")\n```\n\nSee `k8s.client` for the calls and `k8s.config` for where credentials\ncome from.",
  "modules": [
   {
    "path": "k8s",
-   "summary": "k8s: a small Kubernetes client for Mojo.",
+   "summary": "`k8s`: a small Kubernetes client for Mojo.",
    "description": "Create, get, delete, list and watch Pods, Services and Jobs, authenticated\nin a pod with its service account or from a kubeconfig:\n\n```mojo\nfrom k8s import Client, Config, PODS\n\nvar k = Client(Config.load())\nvar pods = k.list(PODS, \"orca.run=7\")\n```\n\nSee `k8s.client` for the calls and `k8s.config` for where credentials\ncome from."
   },
   {

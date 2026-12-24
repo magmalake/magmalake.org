@@ -1,5 +1,5 @@
 ---
-checked: 0.16.0
+checked: 0.17.0
 ---
 
 ## What it's for
@@ -128,17 +128,18 @@ Writing filters is off by default. Turn it on per column with Iceberg's own tabl
 
 0.16.0 also stops fetching row groups that statistics already ruled out, and fixes a filter on a time or timestamp column that dropped matching rows from files storing another unit, such as milliseconds under a microsecond column.
 
-## On main, not released yet
-
-These are merged in [the repository](https://github.com/magmalake/iceberg.mojo) and will be in the release after 0.16.0. `pixi shelf add iceberg-mojo` doesn't have them yet.
+## New in 0.17.0
 
 - **OAuth2 login for the REST catalog.** `config.with_credential("client-id:client-secret", scope="...")` logs in and renews the token before it expires; `config.apply_properties` takes the same settings under Iceberg Java's names (`credential`, `scope`, `oauth2-server-uri` and the rest). Commits use a table's own token when the server sends one. It is tested against a mock server, not a real identity provider.
 - **View metadata files.** `iceberg.view` reads, validates and writes them, with each version's SQL per dialect. No catalog can create, load or list views yet.
 - **The SQL catalog leaves views alone.** Views that Java's `JdbcCatalog` or newer PyIceberg keep in the same database are no longer listed, dropped or renamed as if they were tables.
-- **`GlueCatalog.drop_table` refuses a table that isn't Iceberg.** In 0.16.0 and earlier it deletes the table's Glue entry.
-- **`SqlCatalog.drop_namespace` refuses a namespace that has child namespaces**, as Java and PyIceberg do. In 0.16.0 and earlier it deletes the namespace's properties and reports success, though the namespace still exists.
-- **Corrupted gzipped metadata raises.** The file's checksum and length are now checked when a table's metadata is read.
-- **Integers too large for 64 bits raise.** In 0.16.0 and earlier they wrap to another number, in table metadata and in filters: `["=", "id", 18446744073709551617]` matches `id` 1.
+
+It also fixes these, which matter if you are on 0.16.0 or earlier:
+
+- `GlueCatalog.drop_table` deleted the Glue entry of a table that isn't Iceberg. It now refuses.
+- `SqlCatalog.drop_namespace` deleted the properties of a namespace that has child namespaces and reported success, though the namespace still existed. It now refuses, as Java and PyIceberg do.
+- Corrupted gzipped metadata was parsed anyway. The file's checksum and length are now checked, and a bad file raises.
+- Integers too large for 64 bits wrapped to another number, in table metadata and in filters: `["=", "id", 18446744073709551617]` matched `id` 1. They now raise.
 
 ## Errors and limits
 

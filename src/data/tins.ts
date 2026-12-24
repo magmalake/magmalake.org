@@ -102,7 +102,7 @@ export const tins: Tin[] = [
     short: "metadata · scan planning · read · write · REST, SQL and filesystem catalogs",
     pkg: "iceberg-mojo",
     repo: "https://github.com/magmalake/iceberg.mojo",
-    version: "0.16.0",
+    version: "0.17.0",
     mojo: "1.3.0",
     tier: "table",
     what:
@@ -145,7 +145,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/parquet.mojo",
     benchmarks: "https://magmalake.github.io/parquet.mojo/benchmarks/",
     api: "src/parquet",
-    version: "0.17.0",
+    version: "0.17.1",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -171,7 +171,7 @@ export const tins: Tin[] = [
     pkg: "parquet-full-mojo",
     repo: "https://github.com/magmalake/parquet.mojo",
     api: "full/src/parquet_full",
-    version: "0.4.0",
+    version: "0.4.1",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -244,7 +244,8 @@ export const tins: Tin[] = [
     short: "libpq · params · COPY",
     pkg: "postgres-mojo",
     repo: "https://github.com/magmalake/postgres.mojo",
-    version: "0.3.3",
+    version: "0.4.6",
+    mojo: "1.3.0",
     tier: "storage",
     what:
       "A PostgreSQL client over libpq: parameterized statements, typed text-format results, transactions with savepoints and COPY, every error carrying its SQLSTATE — and, in a module of its own, a connection pool for a threaded service. A fork of dvirarad/mojo-postgres, rewritten for the 1.x toolchain.",
@@ -459,7 +460,8 @@ export const tins: Tin[] = [
     short: "pthreads · atomics · parallel_for",
     pkg: "threads-mojo",
     repo: "https://github.com/magmalake/threads.mojo",
-    version: "0.6.1",
+    version: "0.7.6",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "Minimal OS threads for Mojo: spawn and join pthreads, share state through atomics and a mutex, and fan a loop out over cores with parallel_for. A stopgap, distilled from flare, until the language ships its own.",
@@ -516,7 +518,8 @@ export const tins: Tin[] = [
     name: "k8s",
     pkg: "k8s-mojo",
     repo: "https://github.com/magmalake/k8s.mojo",
-    version: "0.1.2",
+    version: "0.2.6",
+    mojo: "1.3.0",
     tier: "utility",
     short: "the Kubernetes API from Mojo",
     what:
@@ -566,7 +569,8 @@ export const tins: Tin[] = [
     short: "TCP · TLS · HTTP/1–3 · gRPC · ehsanmok/flare",
     pkg: "flare_mlake",
     repo: "https://github.com/magmalake/flare_mlake",
-    version: "0.13.2",
+    version: "0.16.2",
+    mojo: "1.3.0",
     tier: "republished",
     what:
       "A packaged build of flare by Ehsan M. Kermani — TCP, UDP, TLS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, WebSocket and gRPC for Mojo — republished only because flare is not on a conda channel. Essentially all of the code is upstream's; it is imported as flare. Stars and issues belong upstream, at github.com/ehsanmok/flare.",
