@@ -4,7 +4,7 @@ checked: 0.4.3
 
 ## What it's for
 
-parquet-full is one type, `AllCodecs`, that gives the [parquet](/s/parquet) reader and writer every codec the Parquet spec defines: `ZSTD`, `BROTLI`, `LZ4_RAW` and the deprecated Hadoop-framed `LZ4`, on top of the `UNCOMPRESSED`, `SNAPPY` and `GZIP` that parquet already has. It calls libzstd, libbrotli and liblz4 through [zstd](/s/zstd), [brotli](/s/brotli) and [lz4](/s/lz4), which is why it's a separate tin: a consumer that never meets those codecs never builds them. [iceberg](/s/iceberg) depends on it, because PyIceberg and most other writers use ZSTD. Everything else (opening files, projection, pruning, the writer) is parquet's API and is documented on [its page](/s/parquet).
+parquet-full is one type, `AllCodecs`, that gives the [parquet](/s/parquet) reader and writer every codec the Parquet spec defines: `ZSTD`, `BROTLI`, `LZ4_RAW` and the deprecated Hadoop-framed `LZ4`, on top of the `UNCOMPRESSED`, `SNAPPY` and `GZIP` that parquet already has. It uses [zstd](/s/zstd), which is pure Mojo, and libbrotli and liblz4 through [brotli](/s/brotli) and [lz4](/s/lz4), which is why it's a separate tin: a consumer that never meets those codecs never builds them. [iceberg](/s/iceberg) depends on it, because PyIceberg and most other writers use ZSTD. Everything else (opening files, projection, pruning, the writer) is parquet's API and is documented on [its page](/s/parquet).
 
 ## Install
 
@@ -78,7 +78,7 @@ To support a different set of codecs, write your own `CodecSet` the same way; `p
 | codec | read | write | through |
 |---|---|---|---|
 | `UNCOMPRESSED`, `SNAPPY`, `GZIP` | yes | yes | parquet's own, pure Mojo |
-| `ZSTD` | yes | yes | libzstd |
+| `ZSTD` | yes | yes | pure Mojo ([zstd](/s/zstd)) |
 | `BROTLI` | yes | yes, at quality 5 | libbrotli |
 | `LZ4_RAW` | yes | yes | liblz4 |
 | `LZ4` (deprecated) | yes, Hadoop-framed or a bare block | no | liblz4 |

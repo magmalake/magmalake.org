@@ -1,5 +1,5 @@
 ---
-checked: 0.4.4
+checked: 0.5.6
 ---
 
 ## What it's for
@@ -107,4 +107,4 @@ Everything below is exported from `avro`.
 
 ## Tests
 
-`pixi run test` runs the core suite and `test-cursor` the schema-compiled reader, whose oracle is the `Value` path: both decode the same fastavro fixtures and two real Iceberg manifests, field by field, and a second pass must not grow the slot buffers. `pixi run -e codecs crosscheck` has fastavro read the files this writer produced, one per codec. CI runs the suites on Mojo 1.3.0, on macOS and Linux.
+`pixi run test` runs the core suite and `test-cursor` the schema-compiled reader, whose oracle is the `Value` path: both decode the same fastavro fixtures and two real Iceberg manifests, field by field, and a second pass must not grow the slot buffers. `pixi run -e codecs crosscheck` has fastavro read the files this writer produced, one per codec. CI runs the suites on Linux for each pull request, and on macOS too on a schedule.

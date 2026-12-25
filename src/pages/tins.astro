@@ -48,10 +48,10 @@ const description =
             a meaningfully large data library in it? — and I picked
             <a href="https://iceberg.apache.org" rel="noopener">Apache Iceberg</a> as the
             target. What came out is a stack rather than a demo.
-            Parquet, Avro, Thrift, Iceberg itself, Roaring bitmaps, Snappy and the hashes are
+            Parquet, Avro, Thrift, Iceberg itself, Roaring bitmaps, Snappy, Zstandard and the hashes are
             implemented in Mojo. A few very mature C libraries are linked rather
-            than reimplemented — <strong>libzstd</strong>, <strong>liblz4</strong> and
-            <strong>libbrotli</strong> for those three codecs, <strong>libcurl</strong> for
+            than reimplemented — <strong>liblz4</strong> and
+            <strong>libbrotli</strong> for those two codecs, <strong>libcurl</strong> for
             HTTP and TLS, and <strong>pthreads</strong> for the threads the language does not
             yet provide. What is gone is the Python and JVM layer that every other route from
             Mojo to Iceberg has to go through.
