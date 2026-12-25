@@ -102,7 +102,7 @@ export const tins: Tin[] = [
     short: "metadata · scan planning · read · write · REST, SQL and filesystem catalogs",
     pkg: "iceberg-mojo",
     repo: "https://github.com/magmalake/iceberg.mojo",
-    version: "0.17.1",
+    version: "0.17.2",
     mojo: "1.3.0",
     tier: "table",
     what:
@@ -145,7 +145,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/parquet.mojo",
     benchmarks: "https://magmalake.github.io/parquet.mojo/benchmarks/",
     api: "src/parquet",
-    version: "0.17.2",
+    version: "0.17.3",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -171,7 +171,7 @@ export const tins: Tin[] = [
     pkg: "parquet-full-mojo",
     repo: "https://github.com/magmalake/parquet.mojo",
     api: "full/src/parquet_full",
-    version: "0.4.2",
+    version: "0.4.3",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -207,7 +207,7 @@ export const tins: Tin[] = [
     short: "local · HTTP · S3 · GCS · Azure · concurrent reads",
     pkg: "objectstore-mojo",
     repo: "https://github.com/magmalake/objectstore.mojo",
-    version: "0.7.2",
+    version: "0.7.3",
     mojo: "1.3.0",
     tier: "storage",
     what:
@@ -229,7 +229,8 @@ export const tins: Tin[] = [
     short: "embedded SQL · the catalog store",
     pkg: "sqlite-mojo",
     repo: "https://github.com/magmalake/sqlite.mojo",
-    version: "0.3.5",
+    version: "0.4.6",
+    mojo: "1.3.0",
     tier: "storage",
     what:
       "An embedded SQL database: connections, prepared statements, typed columns and RAII transactions over libsqlite3. A fork of ehsanmok/sqlite, made dependency-free so it installs from the registry with no external git repos.",
@@ -266,7 +267,8 @@ export const tins: Tin[] = [
     short: "Arrow layout · C Data Interface · IPC",
     pkg: "arrow-mlake-mojo",
     repo: "https://github.com/magmalake/arrow-mlake.mojo",
-    version: "0.2.1",
+    version: "0.5.3",
+    mojo: "1.3.0",
     tier: "format",
     what:
       "The Apache Arrow memory layout, the C Data Interface and IPC streams in pure Mojo, with no FFI: its one dependency is memory-region-mojo. A stopgap until marrow, the community Arrow for Mojo, builds on Mojo 1.x.",
@@ -344,7 +346,8 @@ export const tins: Tin[] = [
     pkg: "lz4-mojo",
     repo: "https://github.com/magmalake/lz4.mojo",
     benchmarks: "https://magmalake.github.io/lz4.mojo/benchmarks/",
-    version: "0.1.4",
+    version: "0.2.6",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "A Mojo binding to liblz4 covering the block format, the frame format and the legacy Hadoop framing that older Parquet files still use.",
@@ -361,7 +364,8 @@ export const tins: Tin[] = [
     pkg: "brotli-mojo",
     repo: "https://github.com/magmalake/brotli.mojo",
     benchmarks: "https://magmalake.github.io/brotli.mojo/benchmarks/",
-    version: "0.1.4",
+    version: "0.2.6",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "A Mojo binding to libbrotli, the last of the seven Parquet page codecs. Bound rather than written: RFC 7932 needs two prefix-code forms, context maps, block-type switching, a distance cache and a 122 KB static dictionary with 121 word transforms that are part of the format itself.",
@@ -430,7 +434,8 @@ export const tins: Tin[] = [
     short: "bytes addressed by offset · shared mappings",
     pkg: "memory-region-mojo",
     repo: "https://github.com/magmalake/memory-region.mojo",
-    version: "0.1.1",
+    version: "0.2.6",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "A region of bytes, on the heap or in a shared mapping, carved by a bump allocator that returns offsets rather than pointers, so whatever is built in it reads the same in any process that maps it.",
@@ -522,7 +527,7 @@ export const tins: Tin[] = [
     name: "k8s",
     pkg: "k8s-mojo",
     repo: "https://github.com/magmalake/k8s.mojo",
-    version: "0.2.7",
+    version: "0.2.8",
     mojo: "1.3.0",
     tier: "utility",
     short: "the Kubernetes API from Mojo",
@@ -557,13 +562,15 @@ export const tins: Tin[] = [
     short: "simdjson-backed JSON · ehsanmok/json",
     pkg: "json_mlake",
     repo: "https://github.com/magmalake/json_mlake",
-    version: "0.4.3",
+    version: "0.6.5",
+    mojo: "1.3.0",
     tier: "republished",
     what:
       "A packaged build of json by Ehsan M. Kermani — simdjson-backed JSON parsing for Mojo, CPU and GPU — republished only because json is not on a conda channel. The code is upstream's; it is imported as json. Stars and issues belong upstream, at github.com/ehsanmok/json.",
     oracle: "CI builds the package and consumes it from a clean project, on Linux and macOS",
     bullets: [
-      "Tracks upstream v0.4.2, with one source delta: the simdjson wrapper is found without CONDA_PREFIX",
+      "Tracks upstream v0.4.2, ported to Mojo 1.3.0, with a zero-copy span scan added and the simdjson wrapper found without CONDA_PREFIX",
+      "CPU only as packaged: the GPU parser needs a build from source",
       "What k8s reads Kubernetes objects with, and what flare depends on",
       "Archived the day json is on a channel pixi can resolve",
     ],
@@ -573,7 +580,7 @@ export const tins: Tin[] = [
     short: "TCP · TLS · HTTP/1–3 · gRPC · ehsanmok/flare",
     pkg: "flare_mlake",
     repo: "https://github.com/magmalake/flare_mlake",
-    version: "0.16.3",
+    version: "0.16.4",
     mojo: "1.3.0",
     tier: "republished",
     what:

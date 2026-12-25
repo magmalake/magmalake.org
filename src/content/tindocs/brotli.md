@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add brotli-mojo     # no shelf dependencies; builds the shim against conda-forge libbrotli
 ```
 
@@ -63,4 +63,4 @@ The constants are `MIN_QUALITY` (0), `MAX_QUALITY` (11), `DEFAULT_QUALITY` (11),
 
 ## Tests
 
-`pixi run test` round-trips sizes from 0 B to 1 MiB across qualities, window sizes and all three modes, and checks every error path. Three streams produced by CPython's `brotli` package are baked in as constants and decoded: a stored block, a quality-5 stream that uses the static dictionary and a quality-9 stream of back-references. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.2.0 and nightly.
+`pixi run test` round-trips sizes from 0 B to 1 MiB across qualities, window sizes and all three modes, and checks every error path. Three streams produced by CPython's `brotli` package are baked in as constants and decoded: a stored block, a quality-5 stream that uses the static dictionary and a quality-9 stream of back-references. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.3.0.

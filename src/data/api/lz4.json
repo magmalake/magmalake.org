@@ -1,10 +1,10 @@
 {
  "tin": "lz4",
- "version": "0.1.4",
- "rev": "23cd6e54967d7e41573371507228ca5c958ca685",
+ "version": "0.2.6",
+ "rev": "937bb9f51f4d61287cba2f1c85c3918f14bedeca",
  "package": "lz4",
  "path": "src/lz4",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`lz4` — Mojo bindings to liblz4 (block format + frame format) via a thin C shim (liblz4mojo.{dylib,so}), loaded through an `OwnedDLHandle`.",
  "description": "Two independent codecs live in one liblz4:\n\n- **Block format** (`LZ4_RAW` in Parquet): a bare compressed blob with no\n  size prefix — the uncompressed length must be supplied out of band (that's\n  exactly what a Parquet page header carries). Legacy Parquet's `LZ4`\n  compression carries the same blocks but wrapped in a Hadoop framing of\n  `[BE u32 uncompressed_len][BE u32 compressed_len]` pairs.\n- **Frame format** (`LZ4F`): a self-describing container with a magic\n  number, optional content-size field, and (optionally) checksums. This is\n  the *only* codec Apache Iceberg allows for Puffin file footers, which is\n  why `compress_frame` always sets the content-size flag by default.\n\nMirrors zlib.mojo's FFI pattern: a single-call C wrapper\n(shim/lz4_wrapper.c, built to $CONDA_PREFIX/lib/liblz4mojo.{dylib,so} by the\nlz4-shim pixi package) so Mojo never reads back internal library state after\na foreign call. The handle is opened **once per process** and never closed\n(`_LIB` below) — a `dlopen`/`dlclose` cycle costs hundreds of microseconds,\nfar more than compressing a Parquet page, so opening one per call made the\nbinding's fixed cost dwarf the work it wrapped. It is passed as a borrowed\n(default-convention) parameter to each worker function, so Mojo's ASAP\ndestruction can't `dlclose` the library before the C call inside that worker\nruns.",
  "modules": [

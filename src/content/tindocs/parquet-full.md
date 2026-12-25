@@ -1,5 +1,5 @@
 ---
-checked: 0.4.2
+checked: 0.4.3
 ---
 
 ## What it's for

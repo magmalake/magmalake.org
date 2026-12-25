@@ -1,17 +1,17 @@
 {
  "tin": "json_mlake",
- "version": "0.4.3",
- "rev": "bcaa7161e757748a1310a213e123bf8810ff7e96",
+ "version": "0.6.5",
+ "rev": "f485474fc44df62356b3fa7f0fc8c1acbe63d87c",
  "package": "json",
  "path": "json",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "High-performance JSON for Mojo.",
- "description": "- **Python-like API:** `loads`, `dumps`, `load`, `dump`.\n- **Pure Mojo, zero FFI on the hot path.** The default CPU parser is\n  a 64-byte branchless SIMD two-pass walker (PSHUFB-style classifier\n  with prefix-XOR escape tracking) that emits a packed `Document`\n  tape. The simdjson FFI shim is opt-in via `target='cpu-simdjson'`.\n- **One representation across CPU and GPU.** Every backend writes\n  into the same tape-backed `Document`. `Value` is a stable index\n  into that tape, so iteration is a tape walk rather than a re-parse.\n  `doc[\"a\"]` hands back an independent value, so a nested mutation is\n  written through `doc.set_at(\"/a/b\", v)` rather than by chaining.\n- **GPU acceleration.** `json.gpu.loads[target=\"gpu\"]` runs natively on NVIDIA, AMD,\n  and Apple Metal under one lean pipeline (fused structural-bitmap\n  kernel plus positions-only stream compaction). Only worth it for\n  files >100 MB on discrete cards.\n- **Reflection serde with no boilerplate.** `serialize_json(struct)`\n  and `deserialize_json[T](json)` walk struct fields at compile time;\n  override one type with `JsonSerializable` / `JsonDeserializable`\n  without abandoning reflection for the rest. Serialization covers the\n  scalars (including every sized integer width), `Optional`,\n  `Dict[String, T]`, and lists of anything -- scalars, nested lists, and\n  structs. Deserialization covers the same except lists of structs,\n  which it declines explicitly rather than guessing; implement\n  `JsonDeserializable` on the containing struct for those.\n- **RFC-compliant queries.** JSONPath (RFC 9535), JSON Patch\n  (RFC 6902), JSON Merge Patch (RFC 7396), JSON Schema validation.\n- **A writer for the hot path.** `JsonWriter` is the buffered byte sink\n  every serializer emits into, and is public: when the shape is known\n  ahead of time, writing into it directly is the fastest route out.\n\nSee the [API reference](https://ehsanmok.github.io/json/) for the\nfull public surface; benchmark numbers and the `pixi` task list\nlive in the project [README](https://github.com/ehsanmok/json#readme).\n\n```mojo\nfrom json import loads, dumps, load, dump\n\nvar data = loads('{\"name\": \"Alice\", \"scores\": [95, 87, 92]}')\nprint(data[\"name\"].string_value())      # Alice\nprint(data[\"scores\"][0].int_value())    # 95\n\nvar doc = Value.object()                # build from scratch\ndoc.set(\"name\", Value(\"Ada\"))\nvar scores = Value.array()\nscores.append(Value(95))\ndoc.set(\"scores\", scores)\n\nvar fast = loads[target=\"cpu-simdjson\"]('{\"x\": 1}')   # simdjson FFI\n\n# GPU parsing is opt-in: it needs `max-core`, which is under the\n# Modular Community License. See `json/gpu/LICENSE-GPU.md`.\nfrom json.gpu import load\nvar big = load[target=\"gpu\"](\"huge.json\")             # GPU (>100 MB)\n\nprint(dumps(data, indent=\"  \"))         # pretty print\n```\n\nNotes:\n- `Value` holds either a tape-backed view over a `Document` (what the\n  parsers return) or an owned tree (what the constructors and\n  `Value.object()` / `Value.array()` return, and what a parsed value\n  becomes on first mutation). Which one is an implementation detail:\n  the whole API behaves identically either way. Building a tree with\n  `set` / `append` is O(1) amortized per node, and scalars and empty\n  containers allocate nothing.\n- The default CPU parser is the two-pass stage 1 + stage 2 walker\n  (`json.cpu.parse_cpu_native_tape`).\n- `json.gpu.loads[target=\"gpu\"]` emits a raw structural bitmap on the GPU\n  and applies the in-string filter on the CPU side in\n  `gpu/tape_adapter.mojo`, so NVIDIA / AMD / Apple Metal share one\n  pipeline.\n- Typed NDJSON file load: `load[format='ndjson'](path) -> List[Value]`.\n- Configured parsing / serialisation use the two-arg overloads:\n  `loads(s, config)` and `dumps(v, config)`.",
+ "description": "- **Python-like API:** `loads`, `dumps`, `load`, `dump`.\n- **Pure Mojo, zero FFI on the hot path.** The default CPU parser is\n  a 64-byte branchless SIMD two-pass walker (PSHUFB-style classifier\n  with prefix-XOR escape tracking) that emits a packed `Document`\n  tape. The simdjson FFI shim is opt-in via `target='cpu-simdjson'`.\n- **One representation across CPU and GPU.** Every backend writes\n  into the same tape-backed `Document`. `Value` is a stable index\n  into that tape, so iteration is a tape walk rather than a re-parse.\n  `doc[\"a\"]` hands back an independent value, so a nested mutation is\n  written through `doc.set_at(\"/a/b\", v)` rather than by chaining.\n- **GPU acceleration.** `json.gpu.loads[target=\"gpu\"]` runs natively on NVIDIA, AMD,\n  and Apple Metal under one lean pipeline (fused structural-bitmap\n  kernel plus positions-only stream compaction). Only worth it for\n  files >100 MB on discrete cards.\n- **Reflection serde with no boilerplate.** `serialize_json(struct)`\n  and `deserialize_json[T](json)` walk struct fields at compile time;\n  override one type with `JsonSerializable` / `JsonDeserializable`\n  without abandoning reflection for the rest. Serialization covers the\n  scalars (including every sized integer width), `Optional`,\n  `Dict[String, T]`, and lists of anything -- scalars, nested lists, and\n  structs. Deserialization covers the same except lists of structs,\n  which it declines explicitly rather than guessing; implement\n  `JsonDeserializable` on the containing struct for those.\n- **RFC-compliant queries.** JSONPath (RFC 9535), JSON Patch\n  (RFC 6902), JSON Merge Patch (RFC 7396), JSON Schema validation.\n- **A span scan for picking fields out of bytes.** `scan(span)` and\n  `scan_lines(span)` hand back `RawValue`s: a value's byte range in the\n  caller's buffer and its kind, like simdjson On-Demand's `raw_json()`.\n  Looking up `event[\"payload\"][\"pull_request\"]` walks the members and\n  steps over the values it skips sixty-four bytes at a time; nothing\n  is copied and nothing is allocated. `validate()` checks a value in\n  full when that matters.\n- **A writer for the hot path.** `JsonWriter` is the buffered byte sink\n  every serializer emits into, and is public: when the shape is known\n  ahead of time, writing into it directly is the fastest route out.\n\nSee the [API reference](https://ehsanmok.github.io/json/) for the\nfull public surface; benchmark numbers and the `pixi` task list\nlive in the project [README](https://github.com/ehsanmok/json#readme).\n\n```mojo\nfrom json import loads, dumps, load, dump\n\nvar data = loads('{\"name\": \"Alice\", \"scores\": [95, 87, 92]}')\nprint(data[\"name\"].string_value())      # Alice\nprint(data[\"scores\"][0].int_value())    # 95\n\nvar doc = Value.object()                # build from scratch\ndoc.set(\"name\", Value(\"Ada\"))\nvar scores = Value.array()\nscores.append(Value(95))\ndoc.set(\"scores\", scores)\n\nvar fast = loads[target=\"cpu-simdjson\"]('{\"x\": 1}')   # simdjson FFI\n\n# GPU parsing is opt-in: it needs `max-core`, which is under the\n# Modular Community License. See `json/gpu/LICENSE-GPU.md`.\nfrom json.gpu import load\nvar big = load[target=\"gpu\"](\"huge.json\")             # GPU (>100 MB)\n\nprint(dumps(data, indent=\"  \"))         # pretty print\n```\n\nNotes:\n- `Value` holds either a tape-backed view over a `Document` (what the\n  parsers return) or an owned tree (what the constructors and\n  `Value.object()` / `Value.array()` return, and what a parsed value\n  becomes on first mutation). Which one is an implementation detail:\n  the whole API behaves identically either way. Building a tree with\n  `set` / `append` is O(1) amortized per node, and scalars and empty\n  containers allocate nothing.\n- The default CPU parser is the two-pass stage 1 + stage 2 walker\n  (`json.cpu.parse_cpu_native_tape`).\n- `json.gpu.loads[target=\"gpu\"]` emits a raw structural bitmap on the GPU\n  and applies the in-string filter on the CPU side in\n  `gpu/tape_adapter.mojo`, so NVIDIA / AMD / Apple Metal share one\n  pipeline.\n- Typed NDJSON file load: `load[format='ndjson'](path) -> List[Value]`.\n- Configured parsing / serialisation use the two-arg overloads:\n  `loads(s, config)` and `dumps(v, config)`.",
  "modules": [
   {
    "path": "json",
    "summary": "High-performance JSON for Mojo.",
-   "description": "- **Python-like API:** `loads`, `dumps`, `load`, `dump`.\n- **Pure Mojo, zero FFI on the hot path.** The default CPU parser is\n  a 64-byte branchless SIMD two-pass walker (PSHUFB-style classifier\n  with prefix-XOR escape tracking) that emits a packed `Document`\n  tape. The simdjson FFI shim is opt-in via `target='cpu-simdjson'`.\n- **One representation across CPU and GPU.** Every backend writes\n  into the same tape-backed `Document`. `Value` is a stable index\n  into that tape, so iteration is a tape walk rather than a re-parse.\n  `doc[\"a\"]` hands back an independent value, so a nested mutation is\n  written through `doc.set_at(\"/a/b\", v)` rather than by chaining.\n- **GPU acceleration.** `json.gpu.loads[target=\"gpu\"]` runs natively on NVIDIA, AMD,\n  and Apple Metal under one lean pipeline (fused structural-bitmap\n  kernel plus positions-only stream compaction). Only worth it for\n  files >100 MB on discrete cards.\n- **Reflection serde with no boilerplate.** `serialize_json(struct)`\n  and `deserialize_json[T](json)` walk struct fields at compile time;\n  override one type with `JsonSerializable` / `JsonDeserializable`\n  without abandoning reflection for the rest. Serialization covers the\n  scalars (including every sized integer width), `Optional`,\n  `Dict[String, T]`, and lists of anything -- scalars, nested lists, and\n  structs. Deserialization covers the same except lists of structs,\n  which it declines explicitly rather than guessing; implement\n  `JsonDeserializable` on the containing struct for those.\n- **RFC-compliant queries.** JSONPath (RFC 9535), JSON Patch\n  (RFC 6902), JSON Merge Patch (RFC 7396), JSON Schema validation.\n- **A writer for the hot path.** `JsonWriter` is the buffered byte sink\n  every serializer emits into, and is public: when the shape is known\n  ahead of time, writing into it directly is the fastest route out.\n\nSee the [API reference](https://ehsanmok.github.io/json/) for the\nfull public surface; benchmark numbers and the `pixi` task list\nlive in the project [README](https://github.com/ehsanmok/json#readme).\n\n```mojo\nfrom json import loads, dumps, load, dump\n\nvar data = loads('{\"name\": \"Alice\", \"scores\": [95, 87, 92]}')\nprint(data[\"name\"].string_value())      # Alice\nprint(data[\"scores\"][0].int_value())    # 95\n\nvar doc = Value.object()                # build from scratch\ndoc.set(\"name\", Value(\"Ada\"))\nvar scores = Value.array()\nscores.append(Value(95))\ndoc.set(\"scores\", scores)\n\nvar fast = loads[target=\"cpu-simdjson\"]('{\"x\": 1}')   # simdjson FFI\n\n# GPU parsing is opt-in: it needs `max-core`, which is under the\n# Modular Community License. See `json/gpu/LICENSE-GPU.md`.\nfrom json.gpu import load\nvar big = load[target=\"gpu\"](\"huge.json\")             # GPU (>100 MB)\n\nprint(dumps(data, indent=\"  \"))         # pretty print\n```\n\nNotes:\n- `Value` holds either a tape-backed view over a `Document` (what the\n  parsers return) or an owned tree (what the constructors and\n  `Value.object()` / `Value.array()` return, and what a parsed value\n  becomes on first mutation). Which one is an implementation detail:\n  the whole API behaves identically either way. Building a tree with\n  `set` / `append` is O(1) amortized per node, and scalars and empty\n  containers allocate nothing.\n- The default CPU parser is the two-pass stage 1 + stage 2 walker\n  (`json.cpu.parse_cpu_native_tape`).\n- `json.gpu.loads[target=\"gpu\"]` emits a raw structural bitmap on the GPU\n  and applies the in-string filter on the CPU side in\n  `gpu/tape_adapter.mojo`, so NVIDIA / AMD / Apple Metal share one\n  pipeline.\n- Typed NDJSON file load: `load[format='ndjson'](path) -> List[Value]`.\n- Configured parsing / serialisation use the two-arg overloads:\n  `loads(s, config)` and `dumps(v, config)`."
+   "description": "- **Python-like API:** `loads`, `dumps`, `load`, `dump`.\n- **Pure Mojo, zero FFI on the hot path.** The default CPU parser is\n  a 64-byte branchless SIMD two-pass walker (PSHUFB-style classifier\n  with prefix-XOR escape tracking) that emits a packed `Document`\n  tape. The simdjson FFI shim is opt-in via `target='cpu-simdjson'`.\n- **One representation across CPU and GPU.** Every backend writes\n  into the same tape-backed `Document`. `Value` is a stable index\n  into that tape, so iteration is a tape walk rather than a re-parse.\n  `doc[\"a\"]` hands back an independent value, so a nested mutation is\n  written through `doc.set_at(\"/a/b\", v)` rather than by chaining.\n- **GPU acceleration.** `json.gpu.loads[target=\"gpu\"]` runs natively on NVIDIA, AMD,\n  and Apple Metal under one lean pipeline (fused structural-bitmap\n  kernel plus positions-only stream compaction). Only worth it for\n  files >100 MB on discrete cards.\n- **Reflection serde with no boilerplate.** `serialize_json(struct)`\n  and `deserialize_json[T](json)` walk struct fields at compile time;\n  override one type with `JsonSerializable` / `JsonDeserializable`\n  without abandoning reflection for the rest. Serialization covers the\n  scalars (including every sized integer width), `Optional`,\n  `Dict[String, T]`, and lists of anything -- scalars, nested lists, and\n  structs. Deserialization covers the same except lists of structs,\n  which it declines explicitly rather than guessing; implement\n  `JsonDeserializable` on the containing struct for those.\n- **RFC-compliant queries.** JSONPath (RFC 9535), JSON Patch\n  (RFC 6902), JSON Merge Patch (RFC 7396), JSON Schema validation.\n- **A span scan for picking fields out of bytes.** `scan(span)` and\n  `scan_lines(span)` hand back `RawValue`s: a value's byte range in the\n  caller's buffer and its kind, like simdjson On-Demand's `raw_json()`.\n  Looking up `event[\"payload\"][\"pull_request\"]` walks the members and\n  steps over the values it skips sixty-four bytes at a time; nothing\n  is copied and nothing is allocated. `validate()` checks a value in\n  full when that matters.\n- **A writer for the hot path.** `JsonWriter` is the buffered byte sink\n  every serializer emits into, and is public: when the shape is known\n  ahead of time, writing into it directly is the fastest route out.\n\nSee the [API reference](https://ehsanmok.github.io/json/) for the\nfull public surface; benchmark numbers and the `pixi` task list\nlive in the project [README](https://github.com/ehsanmok/json#readme).\n\n```mojo\nfrom json import loads, dumps, load, dump\n\nvar data = loads('{\"name\": \"Alice\", \"scores\": [95, 87, 92]}')\nprint(data[\"name\"].string_value())      # Alice\nprint(data[\"scores\"][0].int_value())    # 95\n\nvar doc = Value.object()                # build from scratch\ndoc.set(\"name\", Value(\"Ada\"))\nvar scores = Value.array()\nscores.append(Value(95))\ndoc.set(\"scores\", scores)\n\nvar fast = loads[target=\"cpu-simdjson\"]('{\"x\": 1}')   # simdjson FFI\n\n# GPU parsing is opt-in: it needs `max-core`, which is under the\n# Modular Community License. See `json/gpu/LICENSE-GPU.md`.\nfrom json.gpu import load\nvar big = load[target=\"gpu\"](\"huge.json\")             # GPU (>100 MB)\n\nprint(dumps(data, indent=\"  \"))         # pretty print\n```\n\nNotes:\n- `Value` holds either a tape-backed view over a `Document` (what the\n  parsers return) or an owned tree (what the constructors and\n  `Value.object()` / `Value.array()` return, and what a parsed value\n  becomes on first mutation). Which one is an implementation detail:\n  the whole API behaves identically either way. Building a tree with\n  `set` / `append` is O(1) amortized per node, and scalars and empty\n  containers allocate nothing.\n- The default CPU parser is the two-pass stage 1 + stage 2 walker\n  (`json.cpu.parse_cpu_native_tape`).\n- `json.gpu.loads[target=\"gpu\"]` emits a raw structural bitmap on the GPU\n  and applies the in-string filter on the CPU side in\n  `gpu/tape_adapter.mojo`, so NVIDIA / AMD / Apple Metal share one\n  pipeline.\n- Typed NDJSON file load: `load[format='ndjson'](path) -> List[Value]`.\n- Configured parsing / serialisation use the two-arg overloads:\n  `loads(s, config)` and `dumps(v, config)`."
   },
   {
    "path": "json.config",
@@ -311,7 +311,7 @@
      "name": "deserialize",
      "overloads": [
       {
-       "signature": "def deserialize[T: Deserializable, target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](json_str: String) -> T",
+       "signature": "def deserialize[T: Deserializable, target: StaticString = \"cpu\"](json_str: String) -> T",
        "summary": "Deserialize a JSON string into a typed object.",
        "description": "The type must implement the Deserializable trait with a from_json() static method.\n\nExample:\nvar person = deserialize[Person]('{\"name\":\"Alice\",\"age\":30}')\nprint(person.name)  # Prints \"Alice\".",
        "parameters": [
@@ -1465,7 +1465,7 @@
    "structs": [
     {
      "name": "NDJSONIterator",
-     "signature": "struct NDJSONIterator[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")]",
+     "signature": "struct NDJSONIterator[target: StaticString = \"cpu\"]",
      "summary": "Lazy iterator over NDJSON lines.",
      "description": "Parses lines on-demand, reducing memory usage for large files.",
      "traits": [
@@ -1517,7 +1517,7 @@
      "name": "parse_ndjson",
      "overloads": [
       {
-       "signature": "def parse_ndjson[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](s: String) -> List[Value]",
+       "signature": "def parse_ndjson[target: StaticString = \"cpu\"](s: String) -> List[Value]",
        "summary": "Parse NDJSON (newline-delimited JSON) string into a list of Values.",
        "description": "Each non-empty line is parsed as a separate JSON value.\nEmpty lines and lines containing only whitespace are skipped.\n\nExample:\nvar ndjson = '{\"a\":1}\\n{\"a\":2}\\n{\"a\":3}'\nvar values = parse_ndjson(ndjson)\nprint(len(values))  # Prints 3.",
        "parameters": [
@@ -1539,7 +1539,7 @@
      "name": "parse_ndjson_lazy",
      "overloads": [
       {
-       "signature": "def parse_ndjson_lazy[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](s: String) -> NDJSONIterator[target]",
+       "signature": "def parse_ndjson_lazy[target: StaticString = \"cpu\"](s: String) -> NDJSONIterator[target]",
        "summary": "Create a lazy iterator over NDJSON lines.",
        "description": "More memory-efficient than parse_ndjson() for large files\nas it only parses one line at a time.\n\nExample:\nvar iter = parse_ndjson_lazy(ndjson_string)\nwhile iter.has_next():\n    var value = iter.next()\n    process(value).",
        "parameters": [
@@ -1576,6 +1576,575 @@
    ]
   },
   {
+   "path": "json.ondemand",
+   "structs": [
+    {
+     "name": "RawKind",
+     "signature": "struct RawKind",
+     "summary": "What a `RawValue` is, read from its first byte.",
+     "description": "`ABSENT` is a key that is not there, an index past the end, or a\nlookup on something that is not a container. `INVALID` is a\nmalformed walk; its value's `start` is the offending byte.",
+     "traits": [
+      "Copyable",
+      "Equatable",
+      "ImplicitlyCopyable",
+      "Movable",
+      "RegisterPassable",
+      "TrivialRegisterPassable",
+      "Writable"
+     ],
+     "aliases": [
+      {
+       "name": "ABSENT",
+       "value": "RawKind(UInt8(0))"
+      },
+      {
+       "name": "OBJECT",
+       "value": "RawKind(UInt8(1))"
+      },
+      {
+       "name": "ARRAY",
+       "value": "RawKind(UInt8(2))"
+      },
+      {
+       "name": "STRING",
+       "value": "RawKind(UInt8(3))"
+      },
+      {
+       "name": "NUMBER",
+       "value": "RawKind(UInt8(4))"
+      },
+      {
+       "name": "TRUE",
+       "value": "RawKind(UInt8(5))"
+      },
+      {
+       "name": "FALSE",
+       "value": "RawKind(UInt8(6))"
+      },
+      {
+       "name": "NULL",
+       "value": "RawKind(UInt8(7))"
+      },
+      {
+       "name": "INVALID",
+       "value": "RawKind(UInt8(8))"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__eq__",
+       "overloads": [
+        {
+         "signature": "def __eq__(self, other: Self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "write_to",
+       "overloads": [
+        {
+         "signature": "def write_to(self, mut writer: T)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RawValue",
+     "signature": "struct RawValue[origin: ImmOrigin]",
+     "summary": "One value's bytes in a borrowed buffer, and what kind it is.",
+     "description": "`data[start:end]` is the value exactly as written (`raw()`), quotes\nincluded for a string. Copying a `RawValue` copies four words; the\nbuffer must outlive it. Lookups on an absent value return absent and\non an invalid one return it again, so a chain like\n`event[\"payload\"][\"pull_request\"][\"base\"]` needs one check at the\nend.",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable",
+      "RegisterPassable",
+      "TrivialRegisterPassable",
+      "Writable"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "Span[UInt8, origin]",
+       "summary": "The whole buffer the value lives in."
+      },
+      {
+       "name": "start",
+       "type": "Int",
+       "summary": "Offset of the value's first byte (of the error, if `INVALID`)."
+      },
+      {
+       "name": "end",
+       "type": "Int",
+       "summary": "One past the value's last byte."
+      },
+      {
+       "name": "kind",
+       "type": "RawKind"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(data: Span[UInt8, origin], start: Int, end: Int, kind: RawKind) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "__getitem__",
+       "overloads": [
+        {
+         "signature": "def __getitem__(self, key: StringSpan) -> Self",
+         "summary": "`field(key)`."
+        },
+        {
+         "signature": "def __getitem__(self, index: Int) -> Self",
+         "summary": "`at(index)`."
+        }
+       ]
+      },
+      {
+       "name": "found",
+       "overloads": [
+        {
+         "signature": "def found(self) -> Bool",
+         "summary": "Present and well-formed so far: neither absent nor invalid."
+        }
+       ]
+      },
+      {
+       "name": "is_null",
+       "overloads": [
+        {
+         "signature": "def is_null(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_object",
+       "overloads": [
+        {
+         "signature": "def is_object(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_array",
+       "overloads": [
+        {
+         "signature": "def is_array(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_string",
+       "overloads": [
+        {
+         "signature": "def is_string(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_number",
+       "overloads": [
+        {
+         "signature": "def is_number(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_bool",
+       "overloads": [
+        {
+         "signature": "def is_bool(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "raw",
+       "overloads": [
+        {
+         "signature": "def raw(self) -> Span[UInt8, origin]",
+         "summary": "The value exactly as written; empty if absent or invalid."
+        }
+       ]
+      },
+      {
+       "name": "string_raw",
+       "overloads": [
+        {
+         "signature": "def string_raw(self) -> Span[UInt8, origin]",
+         "summary": "A string's body between its quotes, escapes as written.",
+         "description": "Empty for anything that is not a string."
+        }
+       ]
+      },
+      {
+       "name": "string_has_escapes",
+       "overloads": [
+        {
+         "signature": "def string_has_escapes(self) -> Bool",
+         "summary": "Whether a string's body contains a backslash."
+        }
+       ]
+      },
+      {
+       "name": "write_to",
+       "overloads": [
+        {
+         "signature": "def write_to(self, mut writer: T)",
+         "summary": "The value as written, or `<absent>` / `<invalid at N>`."
+        }
+       ]
+      },
+      {
+       "name": "field",
+       "overloads": [
+        {
+         "signature": "def field(self, key: StringSpan) -> Self",
+         "summary": "The value of `key` in this object; the first one if repeated.",
+         "description": "Absent if there is no such key or this is not an object."
+        }
+       ]
+      },
+      {
+       "name": "fields",
+       "overloads": [
+        {
+         "signature": "def fields[n: Int](self, keys: Array[StringSpan[ImmStaticOrigin], n]) -> Array[Self, n]",
+         "summary": "Several keys of this object in one walk of its members.",
+         "description": "`out[k]` is `field(keys[k])`, but the members are walked once,\nand the walk stops as soon as every key has been seen. An\ninvalid walk makes every key not found by then `INVALID`."
+        }
+       ]
+      },
+      {
+       "name": "items",
+       "overloads": [
+        {
+         "signature": "def items(self) -> RawMembers[origin]",
+         "summary": "The members of this object, in order; none if not an object."
+        }
+       ]
+      },
+      {
+       "name": "elements",
+       "overloads": [
+        {
+         "signature": "def elements(self) -> RawElements[origin]",
+         "summary": "The elements of this array, in order; none if not an array."
+        }
+       ]
+      },
+      {
+       "name": "at",
+       "overloads": [
+        {
+         "signature": "def at(self, index: Int) -> Self",
+         "summary": "The element at `index` in this array, or absent."
+        }
+       ]
+      },
+      {
+       "name": "path",
+       "overloads": [
+        {
+         "signature": "def path(self, dotted: StringSpan) -> Self",
+         "summary": "Follow `a.b.c`: each segment is a key, or an index into an array.",
+         "description": "`payload.commits.0.message` is `[\"payload\"][\"commits\"][0]\n[\"message\"]`. A key that contains a dot needs `field`."
+        }
+       ]
+      },
+      {
+       "name": "string",
+       "overloads": [
+        {
+         "signature": "def string(self) -> String",
+         "summary": "A string value, unescaped and checked as `loads` checks it."
+        }
+       ]
+      },
+      {
+       "name": "string_equals",
+       "overloads": [
+        {
+         "signature": "def string_equals(self, text: StringSpan) -> Bool",
+         "summary": "Whether this is a string spelling `text` once unescaped.",
+         "description": "Allocates nothing unless the string holds an escape."
+        }
+       ]
+      },
+      {
+       "name": "int",
+       "overloads": [
+        {
+         "signature": "def int(self) -> Int64",
+         "summary": "An integer value, with the number grammar `loads` applies."
+        }
+       ]
+      },
+      {
+       "name": "uint",
+       "overloads": [
+        {
+         "signature": "def uint(self) -> UInt64",
+         "summary": "A non-negative integer up to `UInt64.MAX`."
+        }
+       ]
+      },
+      {
+       "name": "float",
+       "overloads": [
+        {
+         "signature": "def float(self) -> Float64",
+         "summary": "A number as a `Float64`, with the number grammar `loads` applies."
+        }
+       ]
+      },
+      {
+       "name": "bool",
+       "overloads": [
+        {
+         "signature": "def bool(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "validate",
+       "overloads": [
+        {
+         "signature": "def validate(self, max_depth: Int = Int(1024))",
+         "summary": "Check the whole value as `loads` would, without building it.",
+         "description": "Raises a located error for the first problem: what the scan\nskipped (mismatched brackets, bad numbers, bad strings) and\nanything after the value but within its range, such as trailing\nbytes on a JSON Lines record. The rules are the typed reader's,\nwhich are the parser's, with one difference: nesting deeper\nthan `max_depth` is refused, where `loads` takes any depth."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RawMember",
+     "signature": "struct RawMember[origin: ImmOrigin]",
+     "summary": "An object member: its key (a `STRING` value) and its value.",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable",
+      "RegisterPassable",
+      "TrivialRegisterPassable"
+     ],
+     "fields": [
+      {
+       "name": "key",
+       "type": "RawValue[origin]"
+      },
+      {
+       "name": "value",
+       "type": "RawValue[origin]"
+      }
+     ]
+    },
+    {
+     "name": "RawMembers",
+     "signature": "struct RawMembers[origin: ImmOrigin]",
+     "summary": "The members of an object, from `RawValue.items()`.",
+     "traits": [
+      "Copyable",
+      "Iterator",
+      "Movable"
+     ],
+     "aliases": [
+      {
+       "name": "Element",
+       "value": "RawMember[origin]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, obj: RawValue[origin])"
+        }
+       ]
+      },
+      {
+       "name": "__iter__",
+       "overloads": [
+        {
+         "signature": "def __iter__(self) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "__has_next__",
+       "overloads": [
+        {
+         "signature": "def __has_next__(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "__next__",
+       "overloads": [
+        {
+         "signature": "def __next__(mut self) -> RawMember[origin]"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RawElements",
+     "signature": "struct RawElements[origin: ImmOrigin]",
+     "summary": "The elements of an array, from `RawValue.elements()`.",
+     "traits": [
+      "Copyable",
+      "Iterator",
+      "Movable"
+     ],
+     "aliases": [
+      {
+       "name": "Element",
+       "value": "RawValue[origin]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, arr: RawValue[origin])"
+        }
+       ]
+      },
+      {
+       "name": "__iter__",
+       "overloads": [
+        {
+         "signature": "def __iter__(self) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "__has_next__",
+       "overloads": [
+        {
+         "signature": "def __has_next__(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "__next__",
+       "overloads": [
+        {
+         "signature": "def __next__(mut self) -> RawValue[origin]"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RawLines",
+     "signature": "struct RawLines[origin: ImmOrigin]",
+     "summary": "The records of a JSON Lines buffer, from `scan_lines`.",
+     "description": "Each item is one line with its surrounding whitespace (and a `\\r`)\ntrimmed; blank lines are skipped. `line_start` and `line_end` give\nthe untrimmed line, for a caller that slices the buffer by line.",
+     "traits": [
+      "Copyable",
+      "Iterator",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "Span[UInt8, origin]"
+      },
+      {
+       "name": "line_start",
+       "type": "Int",
+       "summary": "Where the line of the item `__next__` returned last starts."
+      },
+      {
+       "name": "line_end",
+       "type": "Int",
+       "summary": "Where that line ends (its `\\n`, or the end of the buffer)."
+      }
+     ],
+     "aliases": [
+      {
+       "name": "Element",
+       "value": "RawValue[origin]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, data: Span[UInt8, origin])"
+        }
+       ]
+      },
+      {
+       "name": "__iter__",
+       "overloads": [
+        {
+         "signature": "def __iter__(self) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "__has_next__",
+       "overloads": [
+        {
+         "signature": "def __has_next__(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "__next__",
+       "overloads": [
+        {
+         "signature": "def __next__(mut self) -> RawValue[origin]"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "scan",
+     "overloads": [
+      {
+       "signature": "def scan[origin: ImmOrigin](data: Span[UInt8, origin]) -> RawValue[origin]",
+       "summary": "The document in `data`, without reading an object or array.",
+       "description": "The value spans `data` minus surrounding whitespace (and a UTF-8\nbyte order mark); its kind comes from its first byte. A container\nis not checked until it is walked, read or `validate()`d; a scalar\nmust fill the span. An empty or all-whitespace input is `INVALID`\nat 0."
+      }
+     ]
+    },
+    {
+     "name": "find_newline",
+     "overloads": [
+      {
+       "signature": "def find_newline(data: Span[UInt8], var i: Int, end: Int) -> Int",
+       "summary": "The offset of the first `\\n` at or after `i`, or `end`."
+      }
+     ]
+    },
+    {
+     "name": "scan_lines",
+     "overloads": [
+      {
+       "signature": "def scan_lines[origin: ImmOrigin](data: Span[UInt8, origin]) -> RawLines[origin]",
+       "summary": "The records of a JSON Lines (NDJSON) buffer, one `RawValue` each.",
+       "description": "Splitting by line reads nothing but newlines; each record is then\nwalked as `scan` would walk it. A record must fit on its line, which\nJSON Lines requires anyway: a raw newline cannot appear in a string."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "json.parser",
    "functions": [
     {
@@ -1600,7 +2169,7 @@
      "name": "loads",
      "overloads": [
       {
-       "signature": "def loads[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](var s: String) -> Value",
+       "signature": "def loads[target: StaticString = \"cpu\"](var s: String) -> Value",
        "summary": "Deserialize JSON string to a Value (like Python's json.loads).",
        "description": "The parsed document owns its input, so `s` is taken by value. Pass\na string you no longer need with `^` and it is moved rather than\ncopied.\n\nExample:\nvar data = loads('{\"name\": \"Alice\"}')\nvar data = loads[target=\"gpu\"](large_json)  # GPU for large files.\nvar data = loads[target=\"cpu-simdjson\"](s)  # Use simdjson FFI.",
        "parameters": [
@@ -1617,7 +2186,7 @@
        ]
       },
       {
-       "signature": "def loads[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](bytes: Span[UInt8]) -> Value",
+       "signature": "def loads[target: StaticString = \"cpu\"](bytes: Span[UInt8]) -> Value",
        "summary": "Deserialize JSON bytes to a Value.",
        "description": "The same parse as the string form, for callers that already hold\nbytes: a file buffer, a `List[UInt8]`, or a slice of a larger\ndocument. The bytes are copied once into the document that backs\nthe returned `Value`, instead of being turned into a `String` by\nthe caller and copied again on the way in.\n\nThe bytes are checked for well-formed UTF-8 before anything else.\nThey have to be: `String` carries that as an invariant, so handing\nit ill-formed bytes is undefined behaviour and trips an assertion\nunder `-D ASSERT=all`. An ill-formed input raises here instead,\nwhich is the same outcome the parser would have reached for a\nstring, reported earlier and by position.\n\nExample:\nvar data = loads(buffer.as_bytes()).",
        "parameters": [
@@ -1634,7 +2203,7 @@
        ]
       },
       {
-       "signature": "def loads[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](var s: String, config: ParserConfig) -> Value",
+       "signature": "def loads[target: StaticString = \"cpu\"](var s: String, config: ParserConfig) -> Value",
        "summary": "Deserialize JSON with custom configuration.",
        "description": "Example:\nvar data = loads('{\"a\": 1} // comment', ParserConfig(allow_comments=True)).",
        "parameters": [
@@ -1655,7 +2224,7 @@
        ]
       },
       {
-       "signature": "def loads[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\"), format: StringSpan[ImmStaticOrigin] = StringSpan(\"json\")](var s: String) -> List[Value]",
+       "signature": "def loads[target: StaticString = \"cpu\", format: StaticString = \"json\"](var s: String) -> List[Value]",
        "summary": "Deserialize NDJSON string to a list of Values.",
        "description": "Example:\nvar values = loads[format=\"ndjson\"]('{\"a\":1}\\n{\"a\":2}').",
        "parameters": [
@@ -1698,7 +2267,7 @@
      "name": "load",
      "overloads": [
       {
-       "signature": "def load[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](mut f: FileHandle) -> Value",
+       "signature": "def load[target: StaticString = \"cpu\"](mut f: FileHandle) -> Value",
        "summary": "Deserialize JSON from file to a Value (like Python's json.load).",
        "description": "Example:\nwith open(\"data.json\", \"r\") as f:\n    var data = load(f).",
        "parameters": [
@@ -1715,7 +2284,7 @@
        ]
       },
       {
-       "signature": "def load[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](mut f: FileHandle, config: ParserConfig) -> Value",
+       "signature": "def load[target: StaticString = \"cpu\"](mut f: FileHandle, config: ParserConfig) -> Value",
        "summary": "Deserialize JSON from file with custom configuration.",
        "parameters": [
         {
@@ -1735,7 +2304,7 @@
        ]
       },
       {
-       "signature": "def load[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\")](path: String) -> Value",
+       "signature": "def load[target: StaticString = \"cpu\"](path: String) -> Value",
        "summary": "Load JSON/NDJSON from file path. Auto-detects format from extension.",
        "description": "Example:\nvar data = load(\"config.json\")           # Returns object/value.\nvar items = load(\"data.ndjson\")          # Returns array of values.\nvar big = load[target=\"gpu\"](\"large.json\").",
        "parameters": [
@@ -1752,7 +2321,7 @@
        ]
       },
       {
-       "signature": "def load[target: StringSpan[ImmStaticOrigin] = StringSpan(\"cpu\"), format: StringSpan[ImmStaticOrigin] = StringSpan(\"json\")](path: String) -> List[Value]",
+       "signature": "def load[target: StaticString = \"cpu\", format: StaticString = \"json\"](path: String) -> List[Value]",
        "summary": "Load NDJSON from file path -> `List[Value]` (matches `loads[format='ndjson']`).",
        "description": "Example:\nvar events = load[format=\"ndjson\"](\"logs.ndjson\")\nfor event in events:\n    print(event[\"msg\"].string_value()).\n\nNote:\nThis overload returns `List[Value]`, matching\n`loads[format='ndjson']`. The plain-extension auto-detection\n(`load(\"x.ndjson\") -> Value`) still works for backward\ncompatibility but wraps the records in an array Value; new\ncode should prefer this typed overload.",
        "parameters": [
@@ -1940,11 +2509,6 @@
    ]
   },
   {
-   "path": "json.prelude",
-   "summary": "Curated re-export of the names everyday json code reaches for.",
-   "description": "A typical module that talks to JSON in Mojo touches the same handful\nof names: ``loads`` / ``dumps`` / ``load`` / ``dump`` for the Python-\nlike entry points, ``Value`` / ``Null`` for the result type,\n``ParserConfig`` / ``SerializerConfig`` for the rare-tuning knob, and\nthe reflection serde shortcuts ``serialize_json`` /\n``deserialize_json`` / ``try_deserialize_json``. ``json.prelude`` is\nthe wildcard-importable shortcut for that exact set, so the canonical\nimport block shrinks from 5-6 lines to one::\n\n    from json.prelude import *\n\n    @fieldwise_init\n    struct Person(Defaultable, Movable):\n        var name: String\n        var age:  Int\n\n        def __init__(out self):\n            self.name = \"\"\n            self.age = 0\n\n    def main() raises:\n        var p = deserialize_json[Person]('{\"name\":\"Alice\",\"age\":30}')\n        print(p.name, p.age)\n        print(dumps(serialize_value(p), indent=\"  \"))\n\nDomain-specific surfaces are deliberately *not* re-exported so the\nprelude stays small enough that the import block of a real module\nstill documents which features it actually uses:\n\n* JSONPath (``jsonpath_query``, ``jsonpath_one``) -- import from\n  ``json.jsonpath``.\n* JSON Patch / Merge Patch (``apply_patch``, ``merge_patch``,\n  ``create_merge_patch``) -- import from ``json.patch``.\n* JSON Schema (``validate``, ``is_valid``, ``ValidationResult``,\n  ``ValidationError``) -- import from ``json.schema``.\n* Streaming / lazy (``LazyValue``, ``StreamingParser``,\n  ``ArrayStreamingParser``) -- import from ``json.lazy`` /\n  ``json.streaming``.\n* Manual serde traits (``Serializable``, ``Deserializable``,\n  ``to_json_value``, ``to_json_string``, ``get_int`` / ``get_string``\n  / ``get_bool`` / ``get_float``) -- import from ``json.serialize``\n  and ``json.deserialize``.\n* simdjson FFI (``SimdjsonFFI``) -- import from\n  ``json.cpu.simdjson_ffi``.\n\nFor those, import the specific names from the matching module. The\nprelude is the \"first ten lines of code\" surface, not the kitchen sink."
-  },
-  {
    "path": "json.reader",
    "aliases": [
     {
@@ -2129,7 +2693,7 @@
        "name": "key_matches",
        "overloads": [
         {
-         "signature": "def key_matches[name: StringSpan[ImmStaticOrigin]](self, key: KeySpan) -> Bool",
+         "signature": "def key_matches[name: StaticString](self, key: KeySpan) -> Bool",
          "summary": "Whether an unescaped key spells `name`.",
          "description": "Takes `self` immutably and the name as a parameter, both for\nthe same reason: this runs inside a comptime-unrolled loop over\na struct's fields, and a method that could mutate the reader\nforces the compiler to reload its span and position after every\ncall in that loop. With the name known at compile time the\nlength test is a comparison against a constant, which settles\nmost fields without looking at a byte."
         }
@@ -2139,7 +2703,7 @@
        "name": "key_equals",
        "overloads": [
         {
-         "signature": "def key_equals(mut self, key: KeySpan, name: StringSpan[ImmStaticOrigin]) -> Bool",
+         "signature": "def key_equals(mut self, key: KeySpan, name: StaticString) -> Bool",
          "summary": "Whether a key spells `name`, expanding escapes if it has any.",
          "description": "The escaped case is why this takes `self` mutably: the key is\nunescaped into the reader's scratch buffer before comparing, so\nthat a key written `\"a\"` still matches a field named `a`.\nCallers on the hot path go through `key_matches` and only reach\nhere when the key actually carries an escape."
         }
@@ -2845,7 +3409,7 @@
        ]
       },
       {
-       "signature": "def dumps[format: StringSpan[ImmStaticOrigin] = StringSpan(\"json\")](values: List[Value]) -> String",
+       "signature": "def dumps[format: StaticString = \"json\"](values: List[Value]) -> String",
        "summary": "Serialize a list of Values to NDJSON string.",
        "description": "Example:\nvar values = List[Value]()\nvalues.append(loads('{\"a\":1}'))\nvalues.append(loads('{\"a\":2}'))\nprint(dumps[format=\"ndjson\"](values)).",
        "parameters": [
@@ -2862,7 +3426,7 @@
        ]
       },
       {
-       "signature": "def dumps[format: StringSpan[ImmStaticOrigin] = StringSpan(\"json\")](values: List[Value], config: SerializerConfig) -> String",
+       "signature": "def dumps[format: StaticString = \"json\"](values: List[Value], config: SerializerConfig) -> String",
        "summary": "Serialize a list of Values to NDJSON with custom configuration.",
        "description": "The indent option is ignored here: NDJSON puts one value per line,\nso a value spread over several lines would not be readable back.",
        "parameters": [
@@ -2941,7 +3505,7 @@
        ]
       },
       {
-       "signature": "def dump[format: StringSpan[ImmStaticOrigin] = StringSpan(\"json\")](values: List[Value], mut f: FileHandle)",
+       "signature": "def dump[format: StaticString = \"json\"](values: List[Value], mut f: FileHandle)",
        "summary": "Serialize a list of Values to NDJSON and write to file.",
        "description": "Example:\nwith open(\"output.ndjson\", \"w\") as f:\n    dump[format=\"ndjson\"](values, f).",
        "parameters": [
@@ -3537,7 +4101,7 @@
        "name": "write_literal",
        "overloads": [
         {
-         "signature": "def write_literal(mut self, s: StringSpan[ImmStaticOrigin])"
+         "signature": "def write_literal(mut self, s: StaticString)"
         }
        ]
       },
@@ -4635,6 +5199,11 @@
      ]
     }
    ]
+  },
+  {
+   "path": "json.prelude",
+   "summary": "Curated re-export of the names everyday json code reaches for.",
+   "description": "A typical module that talks to JSON in Mojo touches the same handful\nof names: ``loads`` / ``dumps`` / ``load`` / ``dump`` for the Python-\nlike entry points, ``Value`` / ``Null`` for the result type,\n``ParserConfig`` / ``SerializerConfig`` for the rare-tuning knob, and\nthe reflection serde shortcuts ``serialize_json`` /\n``deserialize_json`` / ``try_deserialize_json``. ``json.prelude`` is\nthe wildcard-importable shortcut for that exact set, so the canonical\nimport block shrinks from 5-6 lines to one::\n\n    from json.prelude import *\n\n    @fieldwise_init\n    struct Person(Defaultable, Movable):\n        var name: String\n        var age:  Int\n\n        def __init__(out self):\n            self.name = \"\"\n            self.age = 0\n\n    def main() raises:\n        var p = deserialize_json[Person]('{\"name\":\"Alice\",\"age\":30}')\n        print(p.name, p.age)\n        print(dumps(serialize_value(p), indent=\"  \"))\n\nDomain-specific surfaces are deliberately *not* re-exported so the\nprelude stays small enough that the import block of a real module\nstill documents which features it actually uses:\n\n* JSONPath (``jsonpath_query``, ``jsonpath_one``) -- import from\n  ``json.jsonpath``.\n* JSON Patch / Merge Patch (``apply_patch``, ``merge_patch``,\n  ``create_merge_patch``) -- import from ``json.patch``.\n* JSON Schema (``validate``, ``is_valid``, ``ValidationResult``,\n  ``ValidationError``) -- import from ``json.schema``.\n* Streaming / lazy (``LazyValue``, ``StreamingParser``,\n  ``ArrayStreamingParser``) -- import from ``json.lazy`` /\n  ``json.streaming``.\n* Manual serde traits (``Serializable``, ``Deserializable``,\n  ``to_json_value``, ``to_json_string``, ``get_int`` / ``get_string``\n  / ``get_bool`` / ``get_float``) -- import from ``json.serialize``\n  and ``json.deserialize``.\n* simdjson FFI (``SimdjsonFFI``) -- import from\n  ``json.cpu.simdjson_ffi``.\n\nFor those, import the specific names from the matching module. The\nprelude is the \"first ten lines of code\" surface, not the kitchen sink."
   },
   {
    "path": "json.value"
