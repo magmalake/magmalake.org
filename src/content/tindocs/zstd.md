@@ -1,10 +1,10 @@
 ---
-checked: 0.1.5
+checked: 0.4.5
 ---
 
 ## What it's for
 
-zstd binds libzstd, the reference Zstandard library, through a small C shim it loads at run time. Zstandard is Iceberg's default Parquet codec and also an Avro and Puffin codec, so [parquet-full](/s/parquet-full), [avro](/s/avro) and [iceberg](/s/iceberg) use it. It is a binding, not an implementation: the speed is libzstd's.
+zstd is Zstandard (RFC 8878) in pure Mojo: no C library, and a binary that uses it needs nothing at run time. Zstandard is Iceberg's default Parquet codec and also an Avro and Puffin codec, so [parquet-full](/s/parquet-full), [avro](/s/avro) and [iceberg](/s/iceberg) use it. The codec is vendored from [mojo-zstd](https://github.com/amarbaro/mojo-libs), a port of libzstd's algorithms; the API is this tin's own. Before 0.3.0 it was a binding to libzstd, with the same API.
 
 ## Install
 
@@ -14,10 +14,8 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add zstd-mojo       # no shelf dependencies; builds the shim against conda-forge zstd
+pixi shelf add zstd-mojo       # no other tins, no C library
 ```
-
-pixi builds the shim, `libzstdmojo.so` (that suffix on macOS too), into the environment's `lib`. You need no link flags.
 
 ## Quick start
 
@@ -49,24 +47,26 @@ def main() raises:
 
 Everything is exported from `zstd`.
 
-- `compress(data: Span[UInt8, _], level: Int = 3) raises -> List[UInt8]`: one frame, level 1 to 22, with the content size in its header.
-- `decompress(data: Span[UInt8, _]) raises -> List[UInt8]`: one frame; when the header has no content size, it streams and grows the output.
+- `compress(data: Span[UInt8, _], level: Int = 3) raises -> List[UInt8]`: one frame, with the content size and a checksum. Levels are libzstd's: 1 to 22, 0 for the default 3, negative for faster; others are clamped.
+- `decompress(data: Span[UInt8, _]) raises -> List[UInt8]`: every frame of the input, joined, skipping skippable frames.
 - `decompress_into(data: Span[UInt8, _], dst: Span[mut=True, UInt8, _]) raises -> Int`: into a buffer you own, such as one sized from a Parquet page header; returns the bytes written.
-- `is_zstd_frame(data: Span[UInt8, _]) -> Bool`: checks the magic number, without loading the library.
+- `is_zstd_frame(data: Span[UInt8, _]) -> Bool`: checks the magic number.
 - `frame_content_size(data: Span[UInt8, _]) raises -> Optional[Int]`: the decompressed size from the frame header, or None.
 
-**`Compressor(level: Int = 3)`** and **`Decompressor()`** stream over a libzstd context:
+**`Compressor(level: Int = 3)`** and **`Decompressor()`** stream, in memory that stays flat whatever the total size:
 
 - `update(mut self, chunk: Span[UInt8, _]) raises -> List[UInt8]`: whatever output is ready, which may be empty.
-- `finish(mut self) raises -> List[UInt8]`: on a `Compressor`, the last block and the frame epilogue; call it once. On a `Decompressor` it returns nothing and exists for symmetry.
+- `finish(mut self) raises -> List[UInt8]`: on a `Compressor`, the last block and the checksum; the next call starts a new frame. On a `Decompressor` it returns no bytes, and raises if the input stopped inside a frame.
 
 ## Errors and limits
 
-- libzstd failures raise with its own error name: `zstd.decompress: Corruption_detected`, `zstd.decompress_into: Dst_Too_Small`.
-- The shim is looked for in `$CONDA_PREFIX/lib`, then next to the executable and in its `../lib`, then on the binary's rpath, so a binary built in a pixi environment runs from a plain shell. If none has it, the first call raises `zstd.mojo: cannot load libzstdmojo.so; looked in: ...` and says to set `CONDA_PREFIX`. To ship a binary, put the shim next to it or in `../lib`.
-- The shim is opened once per process and never closed, so one-shot calls are cheap in a hot loop.
-- There are no dictionaries and no multithreaded compression.
+- Errors start with `zstd: `: `zstd: corrupt input`, `zstd: truncated input`, `zstd: checksum mismatch`, `zstd: destination buffer too small`, and `zstd: unknown frame prefix` for trailing bytes that aren't a frame.
+- The compressed bytes are valid zstd that any decoder reads, but not the same bytes libzstd writes.
+- It is slower than libzstd. On one M4 core and synthetic data at level 3, it compresses at 6.4 to 8.3 GB/s against 9.4 to 12.5, and decompresses at 8.6 to 16.5 GB/s against 11.1 to 32.
+- `decompress_into` never writes past `dst`, but when `dst` is larger than the output, up to 31 bytes after the returned count may be overwritten.
+- A `Compressor` frame records no content size, so `frame_content_size` returns None for it.
+- There are no dictionaries (a frame that names one raises), no multithreaded compression and no long-distance matching when compressing. Decoding takes windows up to 128 MiB.
 
 ## Tests
 
-`pixi run test` round-trips sizes from 0 B to 1 MiB at several levels, decodes a frame produced independently by Python `zstandard` and baked in as constants, checks streaming against one-shot output and checks that a corrupt frame raises. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.3.0.
+`pixi run test` round-trips sizes from 0 B to 1 MiB at several levels, checks streaming against one-shot output, and decodes a frame produced by Python `zstandard`. It then checks against the `zstd` command-line tool both ways: our frames at levels -5 to 22 through the tool, and the tool's through every API here, including concatenated frames and a 128 MiB window. Truncated frames must raise and corrupted ones must never crash. CI runs it on Linux for each pull request, and on macOS too on a schedule.

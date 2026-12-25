@@ -175,7 +175,7 @@ export const tins: Tin[] = [
     mojo: "1.3.0",
     tier: "format",
     what:
-      "Every Parquet codec the spec defines: parquet-mojo, plus ZSTD, BROTLI and LZ4 through libzstd, libbrotli and liblz4. It lives in the full/ directory of the parquet repository and depends on parquet-mojo, so adding it gives you both, and the import is unchanged.",
+      "Every Parquet codec the spec defines: parquet-mojo, plus ZSTD in pure Mojo, and BROTLI and LZ4 through libbrotli and liblz4. It lives in the full/ directory of the parquet repository and depends on parquet-mojo, so adding it gives you both, and the import is unchanged.",
     oracle: "A write and read round trip through each of the three codecs, and the ZSTD-compressed Iceberg fixtures",
     bullets: [
       "Take it unless you control the files you read: ZSTD is what most Parquet in the wild uses, Iceberg included",
@@ -324,7 +324,7 @@ export const tins: Tin[] = [
   },
   {
     name: "zstd",
-    short: "libzstd",
+    short: "Zstandard · pure Mojo",
     pkg: "zstd-mojo",
     repo: "https://github.com/magmalake/zstd.mojo",
     benchmarks: "https://magmalake.github.io/zstd.mojo/benchmarks/",
@@ -332,12 +332,12 @@ export const tins: Tin[] = [
     mojo: "1.3.0",
     tier: "primitive",
     what:
-      "A Mojo binding to libzstd — one-shot and streaming, both directions — through a small C shim loaded at runtime, so consumers need no link flags.",
-    oracle: "Python zstandard, against independently produced frames baked in as constants",
+      "Zstandard (RFC 8878) in pure Mojo, one-shot and streaming, both directions. No C library: a binary that uses it needs nothing at run time.",
+    oracle: "the zstd command-line tool, both directions, at levels -5 to 22",
     bullets: [
       "One-shot and streaming compress and decompress",
       "Frame introspection: is_zstd_frame, frame_content_size",
-      "The shim is dlopen'd once, not per call",
+      "Vendored from mojo-zstd, a port of libzstd's algorithms",
     ],
   },
   {
@@ -408,6 +408,7 @@ export const tins: Tin[] = [
       "inflate for stored, fixed- and dynamic-Huffman blocks",
       "deflate with a hash-chain LZ77 matcher, fixed-Huffman blocks",
       "inflate_at for back-to-back streams, as gzip members are",
+      "GzipReader and Inflater decode through a window, from input that may still be arriving",
       "gunzip for a whole .gz file: every member, header flags, each member's CRC-32 and size checked; gzip to write one",
     ],
   },

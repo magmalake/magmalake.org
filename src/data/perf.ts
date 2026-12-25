@@ -189,10 +189,10 @@ export const perfGroups: Group[] = [
       {
         tins: ["zstd"],
         op: "zstd decompress",
-        note: "FFI — this measures libzstd, not Mojo",
-        result: "11.1–32.9 GB/s",
+        note: "pure Mojo, one M4 core",
+        result: "7.8–16.5 GB/s",
         reference:
-          "the range spans compression levels and compressible versus random input",
+          "libzstd 10.7–33.2 GB/s on the same data; the ranges span compression levels and compressible versus random input",
       },
       {
         tins: ["lz4"],
