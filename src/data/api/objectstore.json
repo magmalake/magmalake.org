@@ -1,17 +1,220 @@
 {
  "tin": "objectstore",
- "version": "0.4.2",
- "rev": "ff66975c095f392695facc1b6dd56823dec914bc",
+ "version": "0.7.2",
+ "rev": "a0beae9136ef5e5533c750ab1fa4e18197b4424f",
  "package": "objectstore",
  "path": "src/objectstore",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`objectstore` — storage and HTTP for magmalake.",
- "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`.",
+ "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`.",
  "modules": [
   {
    "path": "objectstore",
    "summary": "`objectstore` — storage and HTTP for magmalake.",
-   "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`."
+   "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`."
+  },
+  {
+   "path": "objectstore.aio",
+   "summary": "`objectstore.aio`: objectstore's reads as evloop futures.",
+   "description": "For callers that are already inside an evloop task, such as iceberg's scan\noverlapping the next group's reads with this one's decoding, and for anyone\nwho wants many reads in flight from one thread without a batch API:\n\n```mojo\nfrom evloop import block_on\nfrom objectstore.aio import ReadRangesMany\n\nvar chunks = block_on(ReadRangesMany(resolver, locations, ranges))\n```\n\n`ReadRangesMany` is `FileIOResolver.read_ranges_many` as a future: the same\ncoalescing, the same signed S3 requests, the same answers. Its requests go\nover evloop (https://github.com/magmalake/evloop.mojo, flare's reactor and\nfutures by Ehsan M. Kermani, with an HTTP/1.1 client and TLS over dlopen'd\nOpenSSL 3), whatever transport the synchronous API uses, with\n`max_parallel` in flight. Each request is retried on its own under the\nclient's `RetryPolicy`, with the same backoff, while the others carry on.\n\nFiles that are not on S3, and every file when the block cache is on, are\nread synchronously the first time the future is polled (local files are\nfast; HTTP, GCS and Azure reads block the executor's thread meanwhile).\n\nConnections come from a process-wide free list of evloop `HttpPool`s,\nshared with the `objectstore.http_evloop` transport: a future takes one when it\nis made and puts it back when it is dropped, so threads never share one.",
+   "structs": [
+    {
+     "name": "PooledHttp",
+     "signature": "struct PooledHttp",
+     "summary": "An evloop `HttpPool` on loan from the free list (`checkout_pool`).",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "pool",
+       "type": "HttpPool"
+      },
+      {
+       "name": "verify",
+       "type": "Bool"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, verify: Bool)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RetryingCall",
+     "signature": "struct RetryingCall",
+     "summary": "One batch request as `HttpClient.request` makes it: retried under the client's policy, with backoff. Output: `Response`.",
+     "description": "A status comes back as a response; only a transport failure that\noutlives the retries raises.",
+     "traits": [
+      "Future",
+      "Movable"
+     ],
+     "aliases": [
+      {
+       "name": "Output",
+       "value": "Response"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, pool: HttpPool, var req: BatchRequest, timeout_ms: Int, retry: RetryPolicy)"
+        }
+       ]
+      },
+      {
+       "name": "poll",
+       "overloads": [
+        {
+         "signature": "def poll(mut self, mut cx: Context) -> Poll"
+        }
+       ]
+      },
+      {
+       "name": "take",
+       "overloads": [
+        {
+         "signature": "def take(mut self) -> Response"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "RequestMany",
+     "signature": "struct RequestMany",
+     "summary": "`HttpClient.request_many` as a future: every request at once, `max_parallel` in flight, each retried on its own. Output: the answers, in order.",
+     "traits": [
+      "Future",
+      "Movable"
+     ],
+     "aliases": [
+      {
+       "name": "Output",
+       "value": "List[Response]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, client: HttpClient, var reqs: List[BatchRequest], max_parallel: Int = Int(16))"
+        }
+       ]
+      },
+      {
+       "name": "__deinit__",
+       "overloads": [
+        {
+         "signature": "def __deinit__(deinit self)"
+        }
+       ]
+      },
+      {
+       "name": "poll",
+       "overloads": [
+        {
+         "signature": "def poll(mut self, mut cx: Context) -> Poll"
+        }
+       ]
+      },
+      {
+       "name": "take",
+       "overloads": [
+        {
+         "signature": "def take(mut self) -> List[Response]"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ReadRangesMany",
+     "signature": "struct ReadRangesMany",
+     "summary": "`FileIOResolver.read_ranges_many` as a future. Output: `ranges[i]` of `locations[i]`, for every `i`, in order.",
+     "traits": [
+      "Future",
+      "Movable"
+     ],
+     "aliases": [
+      {
+       "name": "Output",
+       "value": "List[List[List[UInt8]]]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, resolver: FileIOResolver, var locations: List[String], var ranges: List[List[ByteRange]])"
+        }
+       ]
+      },
+      {
+       "name": "poll",
+       "overloads": [
+        {
+         "signature": "def poll(mut self, mut cx: Context) -> Poll"
+        }
+       ]
+      },
+      {
+       "name": "take",
+       "overloads": [
+        {
+         "signature": "def take(mut self) -> List[List[List[UInt8]]]"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "checkout_pool",
+     "overloads": [
+      {
+       "signature": "def checkout_pool(verify: Bool) -> PooledHttp",
+       "summary": "A pooled `HttpPool` with this TLS setting, or a new one. Use it on one thread, then `checkin_pool` it."
+      }
+     ]
+    },
+    {
+     "name": "checkin_pool",
+     "overloads": [
+      {
+       "signature": "def checkin_pool(var p: PooledHttp)"
+      }
+     ]
+    },
+    {
+     "name": "evloop_request",
+     "overloads": [
+      {
+       "signature": "def evloop_request(method: String, url: String, headers: List[Header], var body: List[UInt8], range_start: Int, range_end: Int) -> HttpRequest",
+       "summary": "The library's request shape as an evloop `HttpRequest`."
+      }
+     ]
+    },
+    {
+     "name": "from_evloop",
+     "overloads": [
+      {
+       "signature": "def from_evloop(var resp: HttpResponse) -> Response"
+      }
+     ]
+    }
+   ]
   },
   {
    "path": "objectstore.azure",
@@ -232,6 +435,361 @@
    ]
   },
   {
+   "path": "objectstore.blockcache",
+   "summary": "`objectstore.blockcache` — a local-disk cache of fixed-size blocks of remote objects.",
+   "description": "Every ranged read of a Parquet footer, page index or column chunk otherwise\ngoes back to the object store, also when the same bytes were read a second\nago. With the cache on, a read is cut into fixed-size blocks (1 MiB by\ndefault); a block that is already on local disk is served from there, and the\nmissing ones are fetched, served and stored. Adjacent missing blocks are\nfetched as one range, and every range a read needs goes to the backend in one\n`read_ranges` call, so S3 sends them at once.\n\nA block is keyed by the object's URL, its version (the ETag, or the\nLast-Modified date when there is no ETag) and the block number. An object\nthat changes gets a new version and so new keys: its old blocks are never\nserved again, and age out under the byte budget. Fetched blocks are stored\nonly when the source vouches that they are of the version they are keyed by\n(`BlockSource.read_versioned`).\n\nOn disk, a block is one file,\n`<directory>/<2 hex>/<30 hex>-<32 hex>-<block>.blk` (object hash, then the\nhash of object, version and block size),\nholding an 8-byte magic, the SHA-256 of the payload, and the payload. The\nindex is rebuilt from the directory when a process first opens it, so the\ncache survives a restart; a block whose checksum fails on read is deleted and\nfetched again. Files are written to a temporary name and renamed into place,\nso a reader never sees half a block.\n\nThe index lives in memory, one per directory per process, shared by every\n`BlockCache` value and every thread: a lookup, an insert and an eviction each\ntake a short spin lock, and no I/O but deleting an evicted file (and, with a\nfree-space floor, one `statvfs`) happens under it. Eviction is\nleast-recently-used; blocks found on disk enter at their mtime, which a hit\nsets (at most once a second per block), so the order survives a restart and\nis seen by other processes.\n\nSeveral processes may share one directory on a local filesystem:\n\n- Temporary names carry the writer's identity, so writers never collide, and\n  a temporary file is deleted only once its writer has died.\n- A block missing from a process's index is looked for on disk, so what one\n  process stores is a hit for the others at once; one another process\n  evicted is a miss.\n- Each process holds an exclusive `flock` on `<directory>/.procs/<id>` while\n  it lives (the kernel drops it however the process dies). Every\n  `_sync_every` bytes it stores (1/32 of the budget), a process that is not\n  alone lists the directory under an exclusive `flock` on\n  `<directory>/.sync.lock`, takes in what the others stored and deleted,\n  and evicts the directory as a whole down to the budget and the floor. A\n  process that is alone skips that, at the cost of one `stat`.\n- So the block files total at most the budget plus, for each process that\n  stored blocks since the last such look (alive, or killed since), 1/32 of\n  the budget and one block. No count is kept anywhere but in the directory\n  itself, so a process killed at any point leaves nothing to repair.\n\nOff unless `block-cache.directory` is set; see `BlockCacheConfig`.",
+   "aliases": [
+    {
+     "name": "DEFAULT_BLOCK_SIZE",
+     "value": "1048576",
+     "summary": "1 MiB: large enough that a Parquet column chunk is a handful of blocks, small enough that a footer read does not pull in much more than the footer."
+    },
+    {
+     "name": "DEFAULT_MAX_BYTES",
+     "value": "1073741824",
+     "summary": "1 GiB, when `block-cache.directory` is set and `block-cache.max-bytes` is not."
+    },
+    {
+     "name": "PROP_DIRECTORY",
+     "value": "\"block-cache.directory\""
+    },
+    {
+     "name": "PROP_MAX_BYTES",
+     "value": "\"block-cache.max-bytes\""
+    },
+    {
+     "name": "PROP_BLOCK_SIZE",
+     "value": "\"block-cache.block-size\""
+    },
+    {
+     "name": "PROP_IMMUTABLE_SUFFIXES",
+     "value": "\"block-cache.immutable-suffixes\""
+    },
+    {
+     "name": "PROP_MIN_FREE_BYTES",
+     "value": "\"block-cache.min-free-bytes\""
+    },
+    {
+     "name": "PROP_VERSION_MAX_AGE_MS",
+     "value": "\"block-cache.version-max-age-ms\""
+    },
+    {
+     "name": "OBJECT_CHANGED",
+     "value": "\"objectstore.blockcache: the object changed\"",
+     "summary": "What a `BlockSource` raises when the object is no longer the version it was asked to read: nothing it fetched is stored, and the caller may learn the new version and read again."
+    }
+   ],
+   "structs": [
+    {
+     "name": "BlockCacheConfig",
+     "signature": "struct BlockCacheConfig",
+     "summary": "Where the cache lives, how big it may get, and how big a block is.",
+     "description": "From `FileIO` properties (`from_properties`):\n\n| property                         | meaning                              |\n|----------------------------------|--------------------------------------|\n| `block-cache.directory`          | turns the cache on; a local disk     |\n| `block-cache.max-bytes`          | byte budget, default 1 GiB           |\n| `block-cache.block-size`         | default 1 MiB                        |\n| `block-cache.immutable-suffixes` | comma-separated, e.g. `.parquet`     |\n| `block-cache.min-free-bytes`     | free-space floor, default 0 (off)    |\n| `block-cache.version-max-age-ms` | reuse a version seen this recently   |\n|                                  | without a `HEAD`; default 0 (off)    |\n\nA location ending in one of the immutable suffixes is cached without\nasking the store for its ETag first: right for Iceberg data files, which\nare never rewritten in place, and wrong for anything that is.\n\nWith `min_free_bytes` set, nothing is stored while the filesystem holding\nthe directory has less free space than that, and blocks are evicted\nuntil it would have that much again (as far as the cache's own blocks\nallow).\n\nWith `version_max_age_ms` set, a read within that many milliseconds of\nthe moment this process last learned the object's version (from a `HEAD`\nor a `GET`) uses that version without a `HEAD`. Blocks already on disk\nare then served as of that version even if the object has changed since:\nthat is the trade. Bytes that have to be fetched are still checked\nagainst it, so a read never mixes two versions.",
+     "traits": [
+      "Copyable",
+      "Movable",
+      "Writable"
+     ],
+     "fields": [
+      {
+       "name": "directory",
+       "type": "String"
+      },
+      {
+       "name": "max_bytes",
+       "type": "Int"
+      },
+      {
+       "name": "block_size",
+       "type": "Int"
+      },
+      {
+       "name": "immutable_suffixes",
+       "type": "List[String]"
+      },
+      {
+       "name": "min_free_bytes",
+       "type": "Int"
+      },
+      {
+       "name": "version_max_age_ms",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var directory: String)"
+        }
+       ]
+      },
+      {
+       "name": "from_properties",
+       "overloads": [
+        {
+         "signature": "def from_properties(props: Dict[String, String]) -> Optional[Self]",
+         "summary": "The configuration the properties ask for, or `None` when `block-cache.directory` is unset or empty (the cache is off)."
+        }
+       ]
+      },
+      {
+       "name": "is_immutable",
+       "overloads": [
+        {
+         "signature": "def is_immutable(self, location: String) -> Bool"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "BlockCacheStats",
+     "signature": "struct BlockCacheStats",
+     "summary": "Counts since the directory was opened in this process (or since `reset_stats`), and the cache's current size.",
+     "traits": [
+      "Copyable",
+      "Movable",
+      "Writable"
+     ],
+     "fields": [
+      {
+       "name": "hits",
+       "type": "Int",
+       "summary": "Blocks served from disk."
+      },
+      {
+       "name": "misses",
+       "type": "Int",
+       "summary": "Blocks fetched from the backend (a corrupt block counts as a miss)."
+      },
+      {
+       "name": "evictions",
+       "type": "Int",
+       "summary": "Blocks deleted to stay under the budget."
+      },
+      {
+       "name": "corrupt",
+       "type": "Int",
+       "summary": "Blocks dropped because their checksum or header was wrong."
+      },
+      {
+       "name": "blocks",
+       "type": "Int"
+      },
+      {
+       "name": "bytes",
+       "type": "Int",
+       "summary": "On-disk bytes of the blocks in the index, headers included."
+      }
+     ]
+    },
+    {
+     "name": "BlockCache",
+     "signature": "struct BlockCache",
+     "summary": "A handle on the cache in one directory. Cheap to copy; every copy, and every `BlockCache.open` of the same directory in this process, shares one index and one set of counters.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, *, unsafe_state_address: Int)"
+        }
+       ]
+      },
+      {
+       "name": "open",
+       "overloads": [
+        {
+         "signature": "def open(config: BlockCacheConfig) -> Self",
+         "summary": "The cache in `config.directory`, creating the directory or rebuilding the index from it on first use in this process.",
+         "description": "The budget is the latest one asked for. The block size must match the\none the directory was opened with in this process."
+        }
+       ]
+      },
+      {
+       "name": "open_detached",
+       "overloads": [
+        {
+         "signature": "def open_detached(config: BlockCacheConfig) -> Self",
+         "summary": "The cache in `config.directory` with an index of its own, rebuilt from the directory as a new process would see it, and shared with no other `open`. For tests of restart recovery and of several processes sharing the directory: it registers under `.procs/` as a process of its own would."
+        }
+       ]
+      },
+      {
+       "name": "directory",
+       "overloads": [
+        {
+         "signature": "def directory(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "block_size",
+       "overloads": [
+        {
+         "signature": "def block_size(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "max_bytes",
+       "overloads": [
+        {
+         "signature": "def max_bytes(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "stats",
+       "overloads": [
+        {
+         "signature": "def stats(self) -> BlockCacheStats"
+        }
+       ]
+      },
+      {
+       "name": "reset_stats",
+       "overloads": [
+        {
+         "signature": "def reset_stats(self)",
+         "summary": "Zeroes the hit, miss, eviction and corrupt counters."
+        }
+       ]
+      },
+      {
+       "name": "clear",
+       "overloads": [
+        {
+         "signature": "def clear(self)",
+         "summary": "Deletes every block this process knows about."
+        }
+       ]
+      },
+      {
+       "name": "block_name",
+       "overloads": [
+        {
+         "signature": "def block_name(self, object: String, version: String, block: Int) -> String",
+         "summary": "The block's file name relative to the directory: `<2 hex>/<30 hex>-<32 hex>-<block>.blk`, the object's hash, then the hash of object, version and block size. The block size is part of the key, so a directory reopened with another block size never mistakes old blocks for new ones; the object's hash leading the name is what lets `has_blocks` answer without knowing the version."
+        }
+       ]
+      },
+      {
+       "name": "has_blocks",
+       "overloads": [
+        {
+         "signature": "def has_blocks(self, object: String, ranges: List[ByteRange], length: Int = Int(-1)) -> Bool",
+         "summary": "Whether any block the ranges touch is on disk, for any version of the object. Also true when that cannot be told cheaply: a suffix range of unknown length, or more than 4096 blocks."
+        }
+       ]
+      },
+      {
+       "name": "note_version",
+       "overloads": [
+        {
+         "signature": "def note_version(self, object: String, version: String, length: Int)",
+         "summary": "Records that `object` is at `version` (and `length`, or -1) as of now. `fresh_version` hands it back within `version-max-age-ms`."
+        }
+       ]
+      },
+      {
+       "name": "fresh_version",
+       "overloads": [
+        {
+         "signature": "def fresh_version(self, object: String) -> Optional[Tuple[String, Int]]",
+         "summary": "`(version, length)` if this process learned the object's version within the last `version-max-age-ms` (never when that is 0, the default), else `None`."
+        }
+       ]
+      },
+      {
+       "name": "forget_version",
+       "overloads": [
+        {
+         "signature": "def forget_version(self, object: String)"
+        }
+       ]
+      },
+      {
+       "name": "known_length",
+       "overloads": [
+        {
+         "signature": "def known_length(self, object: String, version: String) -> Int",
+         "summary": "The object's length if this process has seen it (from a caller that knew it, or from the object's short last block), else -1."
+        }
+       ]
+      },
+      {
+       "name": "read_ranges",
+       "overloads": [
+        {
+         "signature": "def read_ranges[S: BlockSource](self, source: S, object: String, version: String, length: Int, ranges: List[ByteRange]) -> List[List[UInt8]]",
+         "summary": "`ranges` of `object` at `version`, from disk where the blocks are there and from `source` where they are not.",
+         "description": "`length` is the object's size, or -1 when it is not known; it must be\nknown for a suffix range (a negative offset). Every missing block is\nfetched in one `source.read_versioned` call, one range per run of\nadjacent missing blocks. A range past the end of the object comes back\nshort, as from the backend.\n\nAn empty `version` means it is not known yet: nothing is looked up\non disk, every block is fetched, and they are stored under the\nversion the source reports for them (not at all if it cannot say).\nThat is for a read none of whose blocks is cached (`has_blocks`),\nwhich then needs no `HEAD`.\n\nFetched blocks are stored only when the source confirms they are of\nthe version they are stored under. When it raises `OBJECT_CHANGED`\ninstead, nothing fetched is stored and the error propagates."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "traits": [
+    {
+     "name": "BlockSource",
+     "summary": "What the cache fetches missing blocks from: several ranges of one object, in the order asked, each possibly short at the end of the object. `AnyInputFile` is one.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "read_ranges",
+       "overloads": [
+        {
+         "signature": "def read_ranges(self, ranges: List[ByteRange]) -> List[List[UInt8]]"
+        }
+       ]
+      },
+      {
+       "name": "read_versioned",
+       "overloads": [
+        {
+         "signature": "def read_versioned(self, ranges: List[ByteRange], version: String, mut seen: String) -> List[List[UInt8]]",
+         "summary": "`read_ranges` of the object at `version`. Sets `seen` to the version the bytes are known to be of: `version` when they are, the object's version when `version` is `\"\"` (unknown) and the answers say, and `\"\"` when that cannot be told, in which case the cache stores none of them. Raises `OBJECT_CHANGED` when the object is known not to be at `version` any more.",
+         "description": "The default trusts the caller: the bytes are of `version`."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "parse_size",
+     "overloads": [
+      {
+       "signature": "def parse_size(text: String) -> Int",
+       "summary": "`1048576`, `512K`, `64M`, `10G` or `1T` (binary multiples, `KiB`/`k`/ `KB` spellings too) as a number of bytes."
+      }
+     ]
+    },
+    {
+     "name": "free_bytes",
+     "overloads": [
+      {
+       "signature": "def free_bytes(path: String) -> Int",
+       "summary": "Bytes free to an unprivileged user on the filesystem holding `path` (`statvfs`'s `f_bavail * f_frsize`, what `df` and Python's `os.statvfs` report).",
+       "description": "The `struct statvfs` layout is the platform's, so only the two fields\nneeded are read, at their offsets there. On macOS (any arch) `f_bsize`\nand `f_frsize` are `unsigned long` and the block counts 32-bit\n(`fsblkcnt_t` is `unsigned int`; libc scales `f_frsize` so they fit):\n`f_frsize` at 8, `f_bavail` at 24. On 64-bit Linux (glibc, x86-64 and\naarch64 alike) every field up to `f_namemax` is 64-bit: `f_frsize` at 8,\n`f_bavail` at 32. Both are little-endian."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "objectstore.crypto",
    "summary": "`objectstore.crypto` — SHA-256, HMAC-SHA256 and hex, in pure Mojo.",
    "description": "AWS SigV4 is built entirely out of these two primitives, and nothing in the\nMojo ecosystem provides either: hashes.mojo covers the *non-cryptographic*\nhashes Iceberg needs for partition transforms (murmur3, xxhash, CRC32), and no\nconda-resolvable package offers SHA-2. Rather than pull OpenSSL in through a\nsecond FFI shim — libcurl already links it, but its EVP surface is a moving\ntarget across conda builds — this module implements FIPS 180-4 and RFC 2104\ndirectly.\n\nSigV4 hashes the *whole* payload of every signed PUT, so this is not a\nnegligible cost: a purely scalar compression function caps a multipart upload\nat the speed of the hash. The block loop therefore has three backends, chosen\nat compile time by `_BACKEND`:\n\n* `armv8-crypto` — the ARMv8 SHA-2 extension (`sha256h`/`sha256h2`/`sha256su0`\n  /`sha256su1`), which every Apple Silicon and every server aarch64 part has.\n* `x86-sha-ni`   — Intel SHA extensions (`sha256rnds2`/`sha256msg1`\n  /`sha256msg2`), present on AMD Zen and on Intel from Goldmont/Ice Lake\n  client onwards, but *not* on Ice Lake / Sapphire Rapids Xeons.\n* `scalar`       — portable FIPS 180-4, fully unrolled with a 16-word rolling\n  schedule so the whole working set stays in registers.\n\nThe choice is a `comptime` query of the *target's* CPU features, and `mojo`\ncompiles for the host CPU unless told otherwise, so on a normal build (pixi\nsource dependency, `pixi run`, CI) the compile-time answer is the run-time\ntruth. A binary deliberately cross-built with `--target-cpu` for a CPU it will\nnot run on is the one case that would fault, and that is the same contract as\nevery other `-march=native` build.\n\nIf a general-purpose home ever appears, this belongs in hashes.mojo.",
@@ -411,7 +969,9 @@
      "name": "AnyInputFile",
      "signature": "struct AnyInputFile",
      "summary": "An `InputFile` whose backend is chosen at runtime by URI scheme.",
+     "description": "With a `BlockCache` (remote backends only, see `objectstore.blockcache`),\n`read_all`, `read_range` and `read_ranges` go through it: the object's\nversion is asked for with a `HEAD` (unless the file is `immutable`, none\nof the read's blocks is cached, or the version was learned within\n`block-cache.version-max-age-ms`), only blocks not already on local disk\nare fetched, and they are checked against that version before they are\nstored (see `_read_cached`).",
      "traits": [
+      "BlockSource",
       "Copyable",
       "InputFile",
       "Movable",
@@ -432,7 +992,16 @@
        "name": "__init__",
        "overloads": [
         {
-         "signature": "def __init__(out self, backend: Int, var uri: String, var local: LocalInputFile, var http: HttpInputFile, var s3: S3Client, var bucket: String, var key: String)"
+         "signature": "def __init__(out self, backend: Int, var uri: String, var local: LocalInputFile, var http: HttpInputFile, var s3: S3Client, var bucket: String, var key: String, var cache: Optional[BlockCache] = None, immutable: Bool = False)"
+        }
+       ]
+      },
+      {
+       "name": "read_versioned",
+       "overloads": [
+        {
+         "signature": "def read_versioned(self, ranges: List[ByteRange], version: String, mut seen: String) -> List[List[UInt8]]",
+         "summary": "The cache's fetch (`BlockSource.read_versioned`): the ranges with `If-Match` when `version` is a strong ETag, and every answer's ETag or Last-Modified compared with `version`. A 412 or a different version raises `OBJECT_CHANGED`; an answer that states no version leaves `seen` empty, so nothing is stored. An immutable file's version is a promise, not an ETag, and is taken as it is."
         }
        ]
       },
@@ -481,7 +1050,7 @@
        "overloads": [
         {
          "signature": "def read_ranges(self, ranges: List[ByteRange]) -> List[List[UInt8]]",
-         "summary": "One seek per range for local files. For HTTP and S3, nearby ranges are coalesced and the groups fetched at once."
+         "summary": "One seek per range for local files. For HTTP and S3, nearby ranges are coalesced and the groups fetched at once. With a block cache, only the blocks not on local disk are fetched."
         }
        ]
       }
@@ -574,7 +1143,7 @@
      "name": "FileIOResolver",
      "signature": "struct FileIOResolver",
      "summary": "Picks a backend by URI scheme and configures it from properties.",
-     "description": "Property resolution for a given location, most specific first:\n\n1. the longest matching `storage-credentials` prefix,\n2. the resolver's own properties (an Iceberg table's `config`),\n3. `AWS_*` environment variables.\n\nLocation rewrites (`rebase`) are applied before any of that, because\nIceberg metadata records absolute locations and a warehouse that has been\ncopied elsewhere — or a test fixture checked into a repo — needs them\nredirected without rewriting the metadata.",
+     "description": "Property resolution for a given location, most specific first:\n\n1. the longest matching `storage-credentials` prefix,\n2. the resolver's own properties (an Iceberg table's `config`),\n3. `AWS_*` environment variables.\n\nRemote reads go through a local-disk block cache when the resolver's\nproperties set `block-cache.directory` (see `objectstore.blockcache`).\n\nLocation rewrites (`rebase`) are applied before any of that, because\nIceberg metadata records absolute locations and a warehouse that has been\ncopied elsewhere — or a test fixture checked into a repo — needs them\nredirected without rewriting the metadata.",
      "traits": [
       "Copyable",
       "Movable"
@@ -691,6 +1260,24 @@
        ]
       },
       {
+       "name": "block_cache_config",
+       "overloads": [
+        {
+         "signature": "def block_cache_config(self) -> Optional[BlockCacheConfig]",
+         "summary": "The block cache the properties ask for, or `None` (the default: the cache is off)."
+        }
+       ]
+      },
+      {
+       "name": "block_cache",
+       "overloads": [
+        {
+         "signature": "def block_cache(self) -> Optional[BlockCache]",
+         "summary": "The block cache remote reads go through, opening it (and rebuilding its index from disk) on first use, or `None` when it is off. Its `stats()` are the hit, miss and eviction counters."
+        }
+       ]
+      },
+      {
        "name": "new_input",
        "overloads": [
         {
@@ -757,7 +1344,7 @@
        "overloads": [
         {
          "signature": "def read_all_many(self, locations: List[String]) -> List[List[UInt8]]",
-         "summary": "Several whole objects, in order. Those on S3 are fetched at once; the rest one by one. For many small files read together, such as an Iceberg table's manifests."
+         "summary": "Several whole objects, in order. Those on S3 are fetched at once; the rest one by one. For many small files read together, such as an Iceberg table's manifests. With the block cache on, every file is read one by one, through the cache."
         }
        ]
       },
@@ -767,7 +1354,7 @@
         {
          "signature": "def read_ranges_many(self, locations: List[String], ranges: List[List[ByteRange]]) -> List[List[List[UInt8]]]",
          "summary": "`ranges[i]` of `locations[i]`, for every `i`, in order.",
-         "description": "Each file's ranges are coalesced as `read_ranges` does, and then every\ngroup of every file on S3 is fetched in one batch: reading several\nfiles' footers, or several files' column chunks, costs one round of\nrequests rather than one per file. Other backends read file by file."
+         "description": "Each file's ranges are coalesced as `read_ranges` does, and then every\ngroup (and suffix range) of every file on S3 is fetched in one\nbatch: reading several\nfiles' footers, or several files' column chunks, costs one round of\nrequests rather than one per file. Other backends, and every file when\nthe block cache is on, read file by file."
         }
        ]
       },
@@ -953,6 +1540,26 @@
       }
      ]
     }
+   ],
+   "functions": [
+    {
+     "name": "version_of",
+     "overloads": [
+      {
+       "signature": "def version_of(r: Response) -> String",
+       "summary": "An object's version as a response states it, the way the block cache keys it: `etag:<ETag>`, else `last-modified:<date>`, else `\"\"`."
+      }
+     ]
+    },
+    {
+     "name": "if_match",
+     "overloads": [
+      {
+       "signature": "def if_match(version: String) -> List[Header]",
+       "summary": "`If-Match` for a version that is a strong ETag. None for a weak one, which `If-Match` never matches (RFC 9110 compares strongly), or for a Last-Modified date: those are checked against the answer instead."
+      }
+     ]
+    }
    ]
   },
   {
@@ -1111,7 +1718,7 @@
   {
    "path": "objectstore.http",
    "summary": "`objectstore.http` — an HTTP/HTTPS client over libcurl.",
-   "description": "**Why libcurl.** Nothing in the Mojo package ecosystem gives this repo a TLS\ncapable HTTP client: `floki`, `flare`, `lightbug-http` and `fire-http` all fail\nto resolve from conda (\"No candidates were found\") on both the stable and the\nnightly toolchain, and an object store without HTTPS is not an object store.\nconda-forge's `libcurl` ships TLS and a CA bundle for every platform we target,\nso this tin follows the magmalake FFI recipe (zstd.mojo, lz4.mojo): a tiny C\nshim built as a `pixi-build-cmake` package into `$CONDA_PREFIX/lib`, found by\n`_dlopen.open_library` (with or without `CONDA_PREFIX`) and dlopened once per\nprocess through an `OwnedDLHandle`.\n\nThe shim exists because `curl_easy_setopt` is a C variadic, which a dlopened\nsymbol cannot express; `shim/curl_wrapper.c` collapses a whole request into one\nfixed-arity call and hands back an opaque result object read through accessors.\n\nEvery FFI-calling worker takes the handle as a borrowed `imm` parameter: Mojo\ndestroys a value at its last syntactic use, so a function that both owned the\nhandle and called `get_function` on it would `dlclose` the library before the\nreturned function pointer is invoked.\n\n**Connection reuse.** The curl easy handle lives in the shim and persists\nacross requests, so a second request to the same host reuses its TCP and TLS\nsession instead of shaking hands again — the difference between ~2.9 ms and\n~0.2 ms per range read on loopback. Requests go to a process-wide pool by\ndefault; `new_connection_pool` hands out a private one for a caller that wants\nits connections kept apart.\n\n**Threads.** Requests can be made from several threads at once (shim ABI\n5): `SHARED_POOL` and a batch's multi handle are per thread in the shim, with\ntheir own connections, and what threads share — DNS and TLS sessions — sits\nbehind locks.\nA private pool from `new_connection_pool` belongs to one thread at a time.\n\n**Batches.** `request_many` sends several requests at once and returns when\nall have answered: one thread, curl's multi interface underneath, its own\npersistent connections. A ranged read of a Parquet file is mostly waiting for\nfirst bytes, so overlapping the waits is most of the speed there is to have.\n\n**Retries.** Transport failures, 429 and most 5xx are retried with exponential\nbackoff and jitter, but only for requests that can safely be repeated — see\n`RetryPolicy`. A response that is *returned* is never retried behind the\ncaller's back on a method the server might have already acted on.",
+   "description": "**Why libcurl.** Nothing in the Mojo package ecosystem gives this repo a TLS\ncapable HTTP client: `floki`, `flare`, `lightbug-http` and `fire-http` all fail\nto resolve from conda (\"No candidates were found\") on both the stable and the\nnightly toolchain, and an object store without HTTPS is not an object store.\nconda-forge's `libcurl` ships TLS and a CA bundle for every platform we target,\nso this tin follows the magmalake FFI recipe (zstd.mojo, lz4.mojo): a tiny C\nshim built as a `pixi-build-cmake` package into `$CONDA_PREFIX/lib`, found by\n`_dlopen.open_library` (with or without `CONDA_PREFIX`) and dlopened once per\nprocess through an `OwnedDLHandle`.\n\nThe shim exists because `curl_easy_setopt` is a C variadic, which a dlopened\nsymbol cannot express; `shim/curl_wrapper.c` collapses a whole request into one\nfixed-arity call and hands back an opaque result object read through accessors.\n\nEvery FFI-calling worker takes the handle as a borrowed `imm` parameter: Mojo\ndestroys a value at its last syntactic use, so a function that both owned the\nhandle and called `get_function` on it would `dlclose` the library before the\nreturned function pointer is invoked.\n\n**Connection reuse.** The curl easy handle lives in the shim and persists\nacross requests, so a second request to the same host reuses its TCP and TLS\nsession instead of shaking hands again — the difference between ~2.9 ms and\n~0.2 ms per range read on loopback. Requests go to a process-wide pool by\ndefault; `new_connection_pool` hands out a private one for a caller that wants\nits connections kept apart.\n\n**Threads.** Requests can be made from several threads at once (shim ABI\n5): `SHARED_POOL` and a batch's multi handle are per thread in the shim, with\ntheir own connections, and what threads share — DNS and TLS sessions — sits\nbehind locks. A thread that exits leaves its connections to the next new one.\nA private pool from `new_connection_pool` belongs to one thread at a time.\n\n**Batches.** `request_many` sends several requests at once and returns when\nall have answered: one thread, curl's multi interface underneath, its own\npersistent connections. A ranged read of a Parquet file is mostly waiting for\nfirst bytes, so overlapping the waits is most of the speed there is to have.\n\n**Retries.** Transport failures, 429 and most 5xx are retried with exponential\nbackoff and jitter, but only for requests that can safely be repeated — see\n`RetryPolicy`. A response that is *returned* is never retried behind the\ncaller's back on a method the server might have already acted on.\n\n**Other transports.** libcurl is the default and needs nothing. A program\ncan install another transport once, before its first request, with\n`install_backend`: then requests, batches, pools, their stats, the clock\nSigV4 signs with and the instance-role lookup all go through it, and the\nshim is never loaded.",
    "aliases": [
     {
      "name": "DEFAULT_MAX_PARALLEL",
@@ -1124,6 +1731,41 @@
      "summary": "Total request deadline. Range reads of a Parquet footer are small; a 20 MB object over a slow link is not, so this is generous rather than tight."
     },
     {
+     "name": "RequestFn",
+     "value": "def(Int, String, String, List[Header], Int, Int, Int, Int, Int, Bool, Bool) raises thin -> Response",
+     "summary": "`(pool, method, url, headers, body_addr, body_len, range_start, range_end, timeout_ms, follow_redirects, verify_tls)`: one request, no retries (the caller retries). Raises on transport failure only."
+    },
+    {
+     "name": "BatchFn",
+     "value": "def(List[BatchRequest], Int, Bool, Int) raises thin -> List[Optional[Response]]",
+     "summary": "`(requests, timeout_ms, verify_tls, max_parallel)`: `None` for a request that failed in transport."
+    },
+    {
+     "name": "PoolNewFn",
+     "value": "def() raises thin -> Int"
+    },
+    {
+     "name": "PoolFn",
+     "value": "def(Int) raises thin -> None"
+    },
+    {
+     "name": "StatsFn",
+     "value": "def(Int) raises thin -> Tuple[Int, Int]"
+    },
+    {
+     "name": "EpochFn",
+     "value": "def() raises thin -> Int"
+    },
+    {
+     "name": "TextFn",
+     "value": "def() raises thin -> String"
+    },
+    {
+     "name": "BATCH_POOL",
+     "value": "-1",
+     "summary": "Passed to a backend's `stats`/`reset_stats` for the batch counters."
+    },
+    {
      "name": "SHARED_POOL",
      "value": "0",
      "summary": "The process-wide connection pool, which is what every `HttpClient` uses unless it is given one of its own."
@@ -1134,6 +1776,60 @@
     }
    ],
    "structs": [
+    {
+     "name": "HttpBackend",
+     "signature": "struct HttpBackend",
+     "summary": "A transport other than the libcurl shim: see `install_backend`.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "name",
+       "type": "String"
+      },
+      {
+       "name": "request",
+       "type": "def(Int, String, String, List[Header], Int, Int, Int, Int, Int, Bool, Bool) raises thin -> Response"
+      },
+      {
+       "name": "request_many",
+       "type": "def(List[BatchRequest], Int, Bool, Int) raises thin -> List[Optional[Response]]"
+      },
+      {
+       "name": "pool_new",
+       "type": "def() raises thin -> Int"
+      },
+      {
+       "name": "pool_free",
+       "type": "def(Int) raises thin -> None"
+      },
+      {
+       "name": "stats",
+       "type": "def(Int) raises thin -> Tuple[Int, Int]",
+       "summary": "`(requests, connections)` for a pool, or for batches (`BATCH_POOL`)."
+      },
+      {
+       "name": "reset_stats",
+       "type": "def(Int) raises thin -> None"
+      },
+      {
+       "name": "epoch_now",
+       "type": "def() raises thin -> Int",
+       "summary": "Seconds since the Unix epoch, for SigV4."
+      },
+      {
+       "name": "instance_credentials",
+       "type": "def() raises thin -> String",
+       "summary": "As `instance_credentials_blob`."
+      },
+      {
+       "name": "version",
+       "type": "def() raises thin -> String"
+      }
+     ]
+    },
     {
      "name": "Header",
      "signature": "struct Header",
@@ -1449,6 +2145,25 @@
    ],
    "functions": [
     {
+     "name": "install_backend",
+     "overloads": [
+      {
+       "signature": "def install_backend(var backend: HttpBackend)",
+       "summary": "Routes every request of this process through `backend`.",
+       "description": "Call it once, before the first request and before starting threads:\nthe slot is read without a lock."
+      }
+     ]
+    },
+    {
+     "name": "backend_name",
+     "overloads": [
+      {
+       "signature": "def backend_name() -> String",
+       "summary": "`\"libcurl\"`, or the installed backend's name."
+      }
+     ]
+    },
+    {
      "name": "new_connection_pool",
      "overloads": [
       {
@@ -1490,7 +2205,7 @@
      "overloads": [
       {
        "signature": "def shim_abi() -> Int",
-       "summary": "1 = a fresh curl handle per request (0.1.x); 2 = pooled connections; 3 = `instance_credentials_blob`; 4 = batches (`request_many`); 5 = safe from several threads."
+       "summary": "1 = a fresh curl handle per request (0.1.x); 2 = pooled connections; 3 = `instance_credentials_blob`; 4 = batches (`request_many`); 5 = safe from several threads; 6 = bodies received into a buffer this side owns. An installed backend provides 1 to 5, so it answers 5 without loading the shim."
       }
      ]
     },
@@ -1555,6 +2270,24 @@
      ]
     },
     {
+     "name": "suffix_range_header",
+     "overloads": [
+      {
+       "signature": "def suffix_range_header(n: Int) -> Header",
+       "summary": "`Range: bytes=-n`, RFC 9110's \"the last `n` bytes\". The transports spell only `start-end` and `start-` ranges, so this one is a header."
+      }
+     ]
+    },
+    {
+     "name": "suffix_body",
+     "overloads": [
+      {
+       "signature": "def suffix_body(mut r: Response, n: Int, what: String) -> List[UInt8]",
+       "summary": "The last `n` bytes from the answer to a suffix-range `GET`: the body of a 206, the tail of a 200 from a server that ignored the `Range`, and nothing for a 416, which is how S3 answers it on an empty object. An object shorter than `n` comes back whole, as HTTP has it. The body is taken out of `r`; its status and headers stay."
+      }
+     ]
+    },
+    {
      "name": "parse_headers",
      "overloads": [
       {
@@ -1586,7 +2319,23 @@
      "overloads": [
       {
        "signature": "def curl_version() -> String",
-       "summary": "Libcurl's own version banner, e.g. `libcurl/8.9.1 OpenSSL/3.3.1 …`."
+       "summary": "Libcurl's own version banner, e.g. `libcurl/8.9.1 OpenSSL/3.3.1 …`, or the installed backend's."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "objectstore.http_evloop",
+   "summary": "The HTTP transport over evloop (magmalake/evloop.mojo), no C shim.",
+   "description": "libcurl stays the default; a program opts in with one call before its first\nrequest:\n\n```mojo\nfrom objectstore import http_evloop\n\ndef main() raises:\n    http_evloop.install()\n    ...  # every objectstore request now goes through evloop\n```\n\n\nevloop is flare's reactor and futures (github.com/ehsanmok/flare, MIT, Ehsan\nM. Kermani) taken out of its HTTP server, plus a small HTTP/1.1 client and\nTLS over OpenSSL 3 loaded with `dlopen`. Here, every request is an evloop\n`HttpCall`, and a batch is one `JoinAll` that keeps `max_parallel` of them in\nflight on one thread.\n\nWhat maps to what:\n\n| objectstore              | here                                                |\n|--------------------------|-----------------------------------------------------|\n| `SHARED_POOL`            | `objectstore.aio`'s free list of `HttpPool`s: a     |\n|                          | thread takes one per request or batch and puts it   |\n|                          | back, so threads never share one, and its keep-alive|\n|                          | connections serve whichever thread takes it next    |\n| `new_connection_pool`    | one dedicated `HttpPool`                            |\n| `pool_stats`             | requests made, connections opened                   |\n| `request_many`           | `JoinAll[Try[Timeout[HttpCall]]]`, `max_parallel`   |\n|                          | in flight at once; a failed request is `None`       |\n| `timeout_ms`             | `Timeout` around each call: the whole request       |\n| `verify_tls=False`       | a pool whose `TlsConnector` skips verification      |\n| `follow_redirects`       | followed here, at most 5 hops (evloop never does)   |\n| the SigV4 clock          | `clock_gettime(CLOCK_REALTIME)`                     |\n| IMDSv2 credentials       | the same three requests the shim makes, cached      |\n|                          | until five minutes before they expire               |\n\nEach call runs on a fresh `evloop.Executor` on the calling thread: evloop's\nwakers belong to the thread that made the executor, and an executor costs a\nfew syscalls, small beside a network round trip.\n\nEvery request sends no Accept-Encoding and decodes nothing (an object store\nserves bytes, and a decoded body would not match its Content-Length or its\nRange), and sends no Content-Type unless the caller gives one.",
+   "functions": [
+    {
+     "name": "install",
+     "overloads": [
+      {
+       "signature": "def install()",
+       "summary": "Routes all of objectstore's HTTP through evloop (see the module docstring). Call once, before the first request."
       }
      ]
     }
@@ -1679,7 +2428,16 @@
         {
          "signature": "def read_ranges(self, ranges: List[ByteRange]) -> List[List[UInt8]]",
          "summary": "One request per *group* of nearby ranges rather than one per range.",
-         "description": "Connection reuse made a request cheap; this makes it rare. A Parquet\nrow group whose column chunks are laid out consecutively becomes a\nsingle `Range` request, and the bytes of the columns the scan skipped\nare read and thrown away — which is cheaper than the round trip that\nwould have avoided them. The groups are fetched at once."
+         "description": "Connection reuse made a request cheap; this makes it rare. A Parquet\nrow group whose column chunks are laid out consecutively becomes a\nsingle `Range` request, and the bytes of the columns the scan skipped\nare read and thrown away — which is cheaper than the round trip that\nwould have avoided them. The groups, and any suffix ranges, are\nfetched at once."
+        }
+       ]
+      },
+      {
+       "name": "fetch_ranges",
+       "overloads": [
+        {
+         "signature": "def fetch_ranges(self, ranges: List[ByteRange], extra: List[Header], mut answers: List[Response]) -> List[List[UInt8]]",
+         "summary": "`read_ranges` with `extra` headers on every request. `answers` gets the responses (status and headers; their bodies are taken), one per request: the coalesced groups, then the suffix ranges. A 412 (a failed `If-Match`) is not raised: its ranges come back empty, and acting on it is the caller's job."
         }
        ]
       }
@@ -2235,6 +2993,24 @@
        "summary": "The caller's ranges, in order, cut from `buffers` (one per fetch of `plan`). A range a fetch answers exactly gets that buffer, uncopied; a suffix or empty range, which no fetch covers, is read on its own."
       }
      ]
+    },
+    {
+     "name": "is_suffix",
+     "overloads": [
+      {
+       "signature": "def is_suffix(r: ByteRange) -> Bool",
+       "summary": "A non-empty suffix range: \"the last `length` bytes\"."
+      }
+     ]
+    },
+    {
+     "name": "assemble_parts",
+     "overloads": [
+      {
+       "signature": "def assemble_parts(plan: CoalescedPlan, ranges: List[ByteRange], var buffers: List[List[UInt8]], var alone: List[List[UInt8]]) -> List[List[UInt8]]",
+       "summary": "As `assemble`, with the ranges no fetch covers already read: `alone` holds one buffer for each range whose `plan.group` is -1, in order (empty for an empty range). For a backend that sends the suffix ranges in the same batch as the fetches."
+      }
+     ]
     }
    ]
   },
@@ -2512,11 +3288,38 @@
        ]
       },
       {
+       "name": "get_suffix",
+       "overloads": [
+        {
+         "signature": "def get_suffix(self, bucket: String, key: String, n: Int) -> List[UInt8]",
+         "summary": "The last `n` bytes of the object (`Range: bytes=-n`), or all of it when it is shorter: one request, no `HEAD`."
+        }
+       ]
+      },
+      {
        "name": "signed_get",
        "overloads": [
         {
-         "signature": "def signed_get(self, bucket: String, key: String, range_start: Int = Int(-1), range_end: Int = Int(-1)) -> BatchRequest",
-         "summary": "A signed `GET` of the object or the inclusive range `[start, end]`, to send in a batch."
+         "signature": "def signed_get(self, bucket: String, key: String, range_start: Int = Int(-1), range_end: Int = Int(-1), var extra: List[Header] = List()) -> BatchRequest",
+         "summary": "A signed `GET` of the object or the inclusive range `[start, end]`, to send in a batch. `extra` headers (`If-Match`, a suffix `Range`) are signed with the rest."
+        }
+       ]
+      },
+      {
+       "name": "signed_get_suffix",
+       "overloads": [
+        {
+         "signature": "def signed_get_suffix(self, bucket: String, key: String, n: Int, var extra: List[Header] = List()) -> BatchRequest",
+         "summary": "A signed `GET` of the object's last `n` bytes, to send in a batch; read its answer with `suffix_body`."
+        }
+       ]
+      },
+      {
+       "name": "get_many_responses",
+       "overloads": [
+        {
+         "signature": "def get_many_responses(self, reqs: List[BatchRequest], what: List[String]) -> List[Response]",
+         "summary": "Runs signed `GET`s at once and returns the answers, headers included. A failed one raises naming `what[i]`, except 412 (a failed `If-Match`) and 416 (a range the object does not reach), which are the caller's to judge."
         }
        ]
       },
@@ -2870,7 +3673,7 @@
       {
        "signature": "def epoch_now() -> Int",
        "summary": "Seconds since the Unix epoch, via the FFI shim.",
-       "description": "Mojo's `std.time` offers only a monotonic clock, and SigV4 needs a real\nUTC timestamp — AWS rejects requests more than 15 minutes out of skew."
+       "description": "Mojo's `std.time` offers only a monotonic clock, and SigV4 needs a real\nUTC timestamp — AWS rejects requests more than 15 minutes out of skew.\nAn installed HTTP backend supplies it instead."
       }
      ]
     },

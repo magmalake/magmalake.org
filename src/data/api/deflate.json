@@ -1,10 +1,10 @@
 {
  "tin": "deflate",
- "version": "0.2.0",
- "rev": "c3dfb87f5b09fb2559449dcb8b748629da4908af",
+ "version": "0.3.6",
+ "rev": "5a79334d549ccfabadcee78a83d3092d210ce0f1",
  "package": "deflate",
  "path": "src/deflate",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "DEFLATE (RFC 1951) and gzip (RFC 1952) in pure Mojo — no FFI, no dependencies.",
  "description": "`deflate` compresses, `inflate` decompresses, and `inflate_at` decompresses\none stream out of several laid back to back, reporting where it ended.\n`gunzip` decodes a `.gz` file (every member, CRC-32 and length checked),\n`gunzip_at` one member of it, and `gzip` writes one. `GzipReader` and\n`Inflater` are the streaming forms: they decode a window at a time, from\ninput that may still be arriving.\n\n```mojo\nfrom deflate import deflate, inflate\n\nvar packed = deflate(Span(data))    # List[UInt8], raw DEFLATE\nvar back = inflate(Span(packed))    # List[UInt8], == data\n```\n\n`inflate` and `deflate` streams are *raw*: no zlib (RFC 1950) header, no\ngzip wrapper, no trailing checksum. Avro's `deflate` block codec is raw and\nneeds nothing more; gzip files go through `gunzip`.",
  "modules": [
@@ -15,7 +15,7 @@
   },
   {
    "path": "deflate.gzip",
-   "summary": "gzip (RFC 1952) framing over the raw DEFLATE in `raw.mojo`.",
+   "summary": "Gzip (RFC 1952) framing over the raw DEFLATE in `raw.mojo`.",
    "description": "`gunzip` decodes a whole `.gz` file: every member of a concatenated stream,\neach one's header (all five flags: FTEXT, FHCRC, FEXTRA, FNAME, FCOMMENT)\nparsed and skipped, and each one's CRC-32 and ISIZE checked against what it\ndecoded to. `gunzip_at` decodes one member and reports where it ended, as\n`inflate_at` does for raw streams. `gzip` writes a single member.\n\nThe CRC-32 is the zlib/gzip one (reflected polynomial 0xEDB88320), slice-by-8\nas in hashes.mojo's `crc32`. It is repeated here rather than imported so the\ntin keeps no sibling dependency: a consumer still needs nothing but\n`-I deflate.mojo/src`.",
    "structs": [
     {
@@ -86,7 +86,7 @@
        "name": "output",
        "overloads": [
         {
-         "signature": "def output(self) -> Span[UInt8, origin_of(self.inflater.out.buf)]",
+         "signature": "def output(self) -> Span[UInt8, origin_of(self.inflater.out.buf[\"element\"])]",
          "summary": "Everything decoded and not yet compacted away."
         }
        ]
@@ -172,7 +172,7 @@
        "name": "run",
        "overloads": [
         {
-         "signature": "def run(mut self, data: Span[UInt8], complete: Bool, want: Int = Int.MAX) -> InflateStatus",
+         "signature": "def run(mut self, data: Span[UInt8], complete: Bool, want: Int = Int.max) -> InflateStatus",
          "summary": "Decode from `data` until the window holds `want` bytes: `OUTPUT`, `NEED_INPUT` or `FINISHED`, as `Inflater.run`. Raises what `gunzip` raises, once `complete` says no more input is coming (and on corruption before that)."
         }
        ]
@@ -380,7 +380,7 @@
        "name": "output",
        "overloads": [
         {
-         "signature": "def output(self) -> Span[UInt8, origin_of(self.out.buf)]",
+         "signature": "def output(self) -> Span[UInt8, origin_of(self.out.buf[\"element\"])]",
          "summary": "The window: everything decoded and not yet compacted away."
         }
        ]
@@ -461,7 +461,7 @@
        "name": "run",
        "overloads": [
         {
-         "signature": "def run(mut self, data: Span[UInt8], complete: Bool, want: Int = Int.MAX) -> InflateStatus",
+         "signature": "def run(mut self, data: Span[UInt8], complete: Bool, want: Int = Int.max) -> InflateStatus",
          "summary": "Decode from `data` (the input so far, from where the last call left off unless `discard_input` said otherwise; all of it if `complete`) until the window holds `want` bytes.",
          "description": "Returns `OUTPUT` when it does, `NEED_INPUT` when a block is waiting\nfor more input than `data` has, or `FINISHED` after the final block.\nRaises on corrupt input, and on input that ends early once\n`complete` is set."
         }

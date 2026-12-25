@@ -102,7 +102,7 @@ export const tins: Tin[] = [
     short: "metadata · scan planning · read · write · REST, SQL and filesystem catalogs",
     pkg: "iceberg-mojo",
     repo: "https://github.com/magmalake/iceberg.mojo",
-    version: "0.17.0",
+    version: "0.17.1",
     mojo: "1.3.0",
     tier: "table",
     what:
@@ -145,7 +145,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/parquet.mojo",
     benchmarks: "https://magmalake.github.io/parquet.mojo/benchmarks/",
     api: "src/parquet",
-    version: "0.17.1",
+    version: "0.17.2",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -171,7 +171,7 @@ export const tins: Tin[] = [
     pkg: "parquet-full-mojo",
     repo: "https://github.com/magmalake/parquet.mojo",
     api: "full/src/parquet_full",
-    version: "0.4.1",
+    version: "0.4.2",
     mojo: "1.3.0",
     tier: "format",
     what:
@@ -190,7 +190,8 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/avro.mojo",
     api: "src/avro",
     benchmarks: "https://magmalake.github.io/avro.mojo/benchmarks/",
-    version: "0.4.5",
+    version: "0.5.6",
+    mojo: "1.3.0",
     tier: "format",
     what:
       "Pure-Mojo Apache Avro: schema parsing, the binary encoding, Object Container Files both ways, and schema resolution. No FFI: its one dependency is deflate-mojo, for the deflate codec.",
@@ -206,7 +207,8 @@ export const tins: Tin[] = [
     short: "local · HTTP · S3 · GCS · Azure · concurrent reads",
     pkg: "objectstore-mojo",
     repo: "https://github.com/magmalake/objectstore.mojo",
-    version: "0.4.2",
+    version: "0.7.2",
+    mojo: "1.3.0",
     tier: "storage",
     what:
       "Storage and HTTP for Iceberg tables: a FileIO abstraction over local files, HTTP(S) range reads and S3, with the pooled HTTP transport the rest of the stack was missing.",
@@ -324,7 +326,8 @@ export const tins: Tin[] = [
     pkg: "zstd-mojo",
     repo: "https://github.com/magmalake/zstd.mojo",
     benchmarks: "https://magmalake.github.io/zstd.mojo/benchmarks/",
-    version: "0.1.5",
+    version: "0.4.5",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "A Mojo binding to libzstd — one-shot and streaming, both directions — through a small C shim loaded at runtime, so consumers need no link flags.",
@@ -391,7 +394,8 @@ export const tins: Tin[] = [
     short: "DEFLATE · gzip · pure Mojo",
     pkg: "deflate-mojo",
     repo: "https://github.com/magmalake/deflate.mojo",
-    version: "0.2.0",
+    version: "0.3.6",
+    mojo: "1.3.0",
     tier: "primitive",
     what:
       "DEFLATE (RFC 1951) and gzip (RFC 1952) in pure Mojo, the compression inside Avro's deflate codec and Parquet's GZIP codec. No FFI, no libz.",
@@ -518,7 +522,7 @@ export const tins: Tin[] = [
     name: "k8s",
     pkg: "k8s-mojo",
     repo: "https://github.com/magmalake/k8s.mojo",
-    version: "0.2.6",
+    version: "0.2.7",
     mojo: "1.3.0",
     tier: "utility",
     short: "the Kubernetes API from Mojo",
@@ -569,7 +573,7 @@ export const tins: Tin[] = [
     short: "TCP · TLS · HTTP/1–3 · gRPC · ehsanmok/flare",
     pkg: "flare_mlake",
     repo: "https://github.com/magmalake/flare_mlake",
-    version: "0.16.2",
+    version: "0.16.3",
     mojo: "1.3.0",
     tier: "republished",
     what:

@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add zstd-mojo       # no shelf dependencies; builds the shim against conda-forge zstd
 ```
 
@@ -69,4 +69,4 @@ Everything is exported from `zstd`.
 
 ## Tests
 
-`pixi run test` round-trips sizes from 0 B to 1 MiB at several levels, decodes a frame produced independently by Python `zstandard` and baked in as constants, checks streaming against one-shot output and checks that a corrupt frame raises. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.2.0 and nightly.
+`pixi run test` round-trips sizes from 0 B to 1 MiB at several levels, decodes a frame produced independently by Python `zstandard` and baked in as constants, checks streaming against one-shot output and checks that a corrupt frame raises. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.3.0.
