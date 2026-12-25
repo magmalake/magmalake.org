@@ -1,7 +1,7 @@
 {
  "tin": "k8s",
- "version": "0.2.7",
- "rev": "385061431169f3662e7145459c3a90a53cd33b78",
+ "version": "0.2.8",
+ "rev": "e52a9fbd70112a65573c643e41380aad1eef48a3",
  "package": "k8s",
  "path": "src/k8s",
  "mojo": "Mojo 1.3.0 (421b1046)",

@@ -1,10 +1,10 @@
 {
  "tin": "brotli",
- "version": "0.1.4",
- "rev": "dcbf840d22e3deaf24c587d12d28570a9a882b7f",
+ "version": "0.2.6",
+ "rev": "8a6e59d4ee4e89847e67aa3e2a0315519dd399ee",
  "package": "brotli",
  "path": "src/brotli",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`brotli` — Mojo bindings to libbrotlienc/libbrotlidec (RFC 7932) via a thin C shim (libbrotlimojo.{dylib,so}), loaded through an `OwnedDLHandle`.",
  "description": "Brotli is a Parquet page codec (`CompressionCodec.BROTLI`) and the last one\nmagmalake could not read. A Brotli stream records **no uncompressed size**\nanywhere — not in a header, not in a trailer — which shapes this API:\n\n- `decompress(data, uncompressed_size)` is the Parquet path. A page header\n  carries `uncompressed_page_size`, so the output buffer can be sized exactly\n  and the stream decoded in a single pass.\n- `decompress_unsized(data)` is for everything else (a bare `.br` file, a blob\n  from somewhere that did not record a length). It guesses a capacity and\n  doubles it until the stream fits, re-decoding from the start each time —\n  Brotli's one-shot decoder cannot resume, so a short buffer costs a full\n  retry. Use the sized form whenever the size is known.\n\nMirrors zstd.mojo's and lz4.mojo's FFI pattern: a single-call C wrapper\n(shim/brotli_wrapper.c, built to $CONDA_PREFIX/lib/libbrotlimojo.{dylib,so} by\nthe brotli-shim pixi package) so Mojo never reads back internal library state\nafter a foreign call. The handle is opened **once per process** and never\nclosed (`_LIB` below) — a `dlopen`/`dlclose` cycle costs hundreds of\nmicroseconds, far more than decompressing a Parquet page, so opening one per\ncall made the binding's fixed cost dwarf the work it wrapped. It is passed as\nan `imm` borrow to each worker function, so Mojo's ASAP destruction cannot\n`dlclose` the library between `get_function` and the call it returned.",
  "modules": [

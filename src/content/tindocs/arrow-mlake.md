@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add arrow-mlake-mojo     # brings memory-region-mojo
 ```
 
@@ -102,4 +102,4 @@ Everything below is exported from `arrow_mlake` except the shared-mapping export
 
 ## Tests
 
-`pixi run test` builds every layout by hand against the columnar spec and round-trips it through C export, import and IPC, with negative controls the comparators must catch. The pyarrow gates need `uv`: `verify-c-import` has pyarrow produce 63 cases and compare what comes back, `verify-c-stream` has pyarrow drain a Mojo `ArrowArrayStream`, and `verify-ipc` checks IPC streams both ways. CI runs the tests on Linux and macOS with Mojo 1.2.0 and nightly, and the three pyarrow gates with nightly.
+`pixi run test` builds every layout by hand against the columnar spec and round-trips it through C export, import and IPC, with negative controls the comparators must catch. The pyarrow gates need `uv`: `verify-c-import` has pyarrow produce 63 cases and compare what comes back, `verify-c-stream` has pyarrow drain a Mojo `ArrowArrayStream`, and `verify-ipc` checks IPC streams both ways. CI runs the tests on Linux and macOS with Mojo 1.3.0, and the three pyarrow gates on Linux.

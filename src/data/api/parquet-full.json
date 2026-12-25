@@ -1,7 +1,7 @@
 {
  "tin": "parquet-full",
- "version": "0.4.2",
- "rev": "574415dd5d754eef96c0923860ea7dc09acd3e1c",
+ "version": "0.4.3",
+ "rev": "54e92d60a87cd02b23263ede2cfb2b7ed5cbc874",
  "package": "parquet_full",
  "path": "full/src/parquet_full",
  "mojo": "Mojo 1.3.0 (421b1046)",

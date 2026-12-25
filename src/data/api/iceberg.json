@@ -1,7 +1,7 @@
 {
  "tin": "iceberg",
- "version": "0.17.1",
- "rev": "4b0e4fd488f53d313cb6746401e2251df9e196f1",
+ "version": "0.17.2",
+ "rev": "311b52d4610c6b4bac99e94347a5aecb41f0f8d7",
  "package": "iceberg",
  "path": "src/iceberg",
  "mojo": "Mojo 1.3.0 (421b1046)",

@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add memory-region-mojo   # no shelf dependencies
 ```
 
@@ -82,4 +82,4 @@ Everything is exported from `memory_region`.
 
 ## Tests
 
-`pixi run test` checks that dropped regions free themselves, that offsets are 8-byte aligned and refused past the end, and that bytes written through one mapping read back through a second, independent `SharedMapping` of the same file at a different address. It also feeds `SharedMapping.span` out-of-range, misaligned and empty-file cases. CI runs it on Linux and macOS with Mojo 1.2.0 and nightly.
+`pixi run test` checks that dropped regions free themselves, that offsets are 8-byte aligned and refused past the end, and that bytes written through one mapping read back through a second, independent `SharedMapping` of the same file at a different address. It also feeds `SharedMapping.span` out-of-range, misaligned and empty-file cases. CI runs it on Linux and macOS with Mojo 1.3.0.
