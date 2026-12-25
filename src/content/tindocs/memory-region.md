@@ -1,5 +1,5 @@
 ---
-checked: 0.1.1
+checked: 0.2.6
 ---
 
 ## What it's for
@@ -63,7 +63,7 @@ Everything is exported from `memory_region`.
 - `claim(mut self, n: Int) raises -> Int`: reserves `n` bytes and returns their offset.
 - `append[dtype: DType, //](mut self, data: Span[Scalar[dtype], _]) raises -> Int`: claims room for `data`, copies it in and returns the offset.
 - `span[dtype: DType](ref self, offset: Int, count: Int) -> Span[Scalar[dtype], origin_of(self)]`: a typed view of what you claimed, writable through a `mut` allocator.
-- `unsafe_ptr(self, offset: Int) -> Pointer[UInt8, MutUntrackedOrigin]` and `unsafe_address(self, offset: Int) -> Int`: an offset as an address, valid in this process only.
+- `unsafe_ptr(self, offset: Int) -> Pointer[UInt8, MutUnsafeUntrackedOrigin]` and `unsafe_address(self, offset: Int) -> Int`: an offset as an address, valid in this process only.
 - `close(deinit self)` and `into_raw(deinit self) -> Int`: the region's two endings, now rather than at end of scope.
 
 **`SharedMapping(var path: String) raises`**: the consumer's half, the whole file mapped read-only and unmapped at end of scope.
