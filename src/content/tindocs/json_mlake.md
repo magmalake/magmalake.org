@@ -1,5 +1,5 @@
 ---
-checked: 0.4.3
+checked: 0.6.5
 ---
 
 ## What it is
@@ -18,7 +18,7 @@ Then `from json import ...` as upstream documents. The package build compiles th
 
 It tracks upstream v0.4.2. The source deltas:
 
-- **A span scan** (`json/ondemand.mojo`): `scan(span)` and `scan_lines(span)` return `RawValue`s, each a value's byte range in the caller's buffer plus its kind. Key and path lookups such as `v["payload"]` and `v.path("payload.repo.language")` step over the values you didn't ask for and allocate nothing. It validates lazily; `validate()` checks a value with the parser's rules.
+- **A span scan** (`json/ondemand.mojo`): `scan(span)` and `scan_lines(span)` return `RawValue`s, each a value's byte range in the caller's buffer plus its kind. Key and path lookups such as `v["payload"]` and `v.path("payload.repo.language")`, or `v.fields([...])` for several keys in one walk, step over the values you didn't ask for and allocate nothing. It validates lazily; `validate()` checks a value with the parser's rules.
 - **Parse-error context is always valid UTF-8** (`json/errors.mojo`): a "Near:" window that isn't valid UTF-8 shows its non-ASCII bytes as `\xHH`.
 - **Ported to Mojo 1.3.0**: iterators raise `StopIteration`, file handles are moved, and the deprecated spellings are gone.
 - **The simdjson wrapper is found without `CONDA_PREFIX`** (`json/cpu/_dlopen.mojo`): it looks in `$CONDA_PREFIX/lib`, then the executable's directory and its `../lib`, then the binary's rpath, so a binary built under pixi runs from a plain shell. A missing wrapper raises an Error that says to set `CONDA_PREFIX`. Upstream's fallback to `build/libsimdjson_wrapper.so` relative to the working directory is dropped.

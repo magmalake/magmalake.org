@@ -1,5 +1,5 @@
 ---
-checked: 0.4.1
+checked: 0.7.3
 ---
 
 ## What it's for
@@ -14,7 +14,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add objectstore-mojo   # no other tins; brings libcurl and a small C shim over it
+pixi shelf add objectstore-mojo   # brings evloop-mojo, libcurl and a small C shim over it
 ```
 
 libcurl comes from conda-forge with TLS and a CA bundle. The shim is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
@@ -51,6 +51,19 @@ def main() raises:
 
 For S3 through the resolver, set Iceberg properties (`io.set("s3.region", "us-east-1")`) or the `AWS_*` variables, then use `s3://bucket/key` locations the same way.
 
+### Cache remote reads on disk
+
+Set `block-cache.directory` and every read of a remote object goes through a cache of blocks on local disk, so a second scan of the same files reads the disk instead of the store. It is off by default:
+
+```mojo
+var io = FileIOResolver()
+io.set("block-cache.directory", "/nvme/objectstore-cache")
+io.set("block-cache.max-bytes", "50G")                     # default 1G
+io.set("block-cache.immutable-suffixes", ".parquet,.avro") # skip the version check
+```
+
+A cached block is used only while the object's ETag (or Last-Modified) is the one it was stored under. That check costs one `HEAD` a read, which `immutable-suffixes` skips for files that are never rewritten, such as Iceberg's data files. Several processes can share one directory, which must be on a local filesystem. `block-cache.block-size` (1M), `block-cache.min-free-bytes` and `block-cache.version-max-age-ms` (both off) tune it, and `io.block_cache().value().stats()` counts hits and misses.
+
 ## API
 
 Everything below is exported from `objectstore`.
@@ -81,7 +94,11 @@ Everything below is exported from `objectstore`.
 - `presign_get(self, bucket: String, key: String, expires_seconds: Int = 3600) raises -> String`: a URL that anyone can `GET` with no credentials.
 - `set_max_retries(mut self, n: Int)`: retries per request; 3 by default.
 
-**`HttpClient()`**: `get(url, headers, range_start, range_end)`, `head`, `put(url, body, headers)`, `post(url, body, headers)`, `delete` and the general `request(self, method: String, url: String, headers: List[Header] = List[Header](), body: Span[UInt8, _] = Span[UInt8, ImmUntrackedOrigin](), range_start: Int = -1, range_end: Int = -1) raises -> Response`. Its fields are `timeout_ms` (30 s), `follow_redirects` (off), `verify_tls` (on), `pool` and `retry`. **`Response`** has `status`, `headers` and `body`, plus `ok()`, `header(name)`, `text()` and `raise_for_status(what)`. **`Header(name, value)`** is one request header.
+**`HttpClient()`**: `get(url, headers, range_start, range_end)`, `head`, `put(url, body, headers)`, `post(url, body, headers)`, `delete`, `request_many(self, reqs: List[BatchRequest], max_parallel: Int = DEFAULT_MAX_PARALLEL) raises -> List[Response]` for a batch of `GET`s and `HEAD`s at once (16 in flight), and the general `request(self, method: String, url: String, headers: List[Header] = List[Header](), body: Span[UInt8, _] = Span[UInt8, ImmUnsafeUntrackedOrigin](), range_start: Int = -1, range_end: Int = -1) raises -> Response`. Its fields are `timeout_ms` (30 s), `follow_redirects` (off), `verify_tls` (on), `pool` and `retry`. **`Response`** has `status`, `headers` and `body`, plus `ok()`, `header(name)`, `text()` and `raise_for_status(what)`. **`Header(name, value)`** is one request header.
+
+**`objectstore.aio`**: reads as [evloop](https://github.com/magmalake/evloop.mojo) futures, for code already inside an evloop task. `ReadRangesMany(resolver, locations, ranges)` is `read_ranges_many` as a future and `RequestMany(client, reqs)` is `request_many`; `block_on` from `evloop` runs either. Only S3 reads overlap: other files, and all files when the block cache is on, are read when the future is first polled.
+
+**`objectstore.http_evloop`**: an HTTP transport with no C shim, over evloop and OpenSSL 3. Call `http_evloop.install()` before the first request to use it; libcurl stays the default.
 
 Also exported: `sha256`, `sha256_hex`, `hmac_sha256` and `Sha256` (pure Mojo, on the ARMv8 and SHA-NI hardware paths), `sign_request` and `presign_query` for SigV4, `parse_uri`, `join`, `parent` and `basename`, and `GcsClient` and `AzureClient`.
 
@@ -92,8 +109,8 @@ Also exported: `sha256`, `sha256_hex`, `hmac_sha256` and `Sha256` (pure Mojo, on
 - Retries: 3 by default, 100 ms doubling to 20 s, on transport failures, 429, 5xx, and S3's `SlowDown` and `RequestTimeout`. A `POST` is retried only when it carries an `Idempotency-Key` header. `RetryPolicy.none()` turns retries off.
 - Setting `s3.endpoint` or `AWS_ENDPOINT_URL[_S3]` switches to path-style addressing (MinIO, R2, Ceph); `s3.path-style-access = false` overrides that. `s3.unsigned-payload` sends `UNSIGNED-PAYLOAD` instead of the body hash; it is off by default.
 - GCS takes a bearer token you already have (`gcs.oauth2.token`) and Azure takes a SAS token (`adls.sas-token`). Service-account JWTs, Azure SharedKey and Entra ID aren't implemented, and neither is REST remote signing (`s3.signer`). Multipart parts go up one at a time from memory.
-- Connections are pooled per thread and reused. A private pool from `new_connection_pool()` is yours to `free_connection_pool`.
+- Connections are pooled per thread and reused, and a new thread takes over those of one that has exited. Requests use HTTP/1.1 only. A private pool from `new_connection_pool()` is yours to `free_connection_pool`.
 
 ## Tests
 
-`pixi run test` starts a local HTTP server and MinIO (from conda-forge's `minio-server`), then runs the suite: SHA-256 and HMAC against FIPS 180-4 and RFC 4231 and 1000 random buffers cross-checked against OpenSSL, all 37 usable cases of the AWS SigV4 test suite at every stage, connection reuse counted from both ends, and S3 end to end against MinIO. It also checks that the shim loads with `CONDA_PREFIX` unset. CI runs `pixi run check` (tests plus the CLI build) on Linux and macOS, on Mojo 1.3.0.
+`pixi run test` starts a local HTTP server and MinIO (from conda-forge's `minio-server`), then runs the suite: SHA-256 and HMAC against FIPS 180-4 and RFC 4231 and 1000 random buffers cross-checked against OpenSSL, all 37 usable cases of the AWS SigV4 test suite at every stage, connection reuse counted from both ends, and S3 end to end against MinIO. It also checks that the shim loads with `CONDA_PREFIX` unset. `pixi run test-evloop` runs the suite again on the evloop transport. CI runs both, and the CLI build, on Linux and macOS, on Mojo 1.3.0.
