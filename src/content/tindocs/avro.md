@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add avro-mojo       # brings deflate-mojo
 ```
 
@@ -107,4 +107,4 @@ Everything below is exported from `avro`.
 
 ## Tests
 
-`pixi run -e stable test` runs the core suite and `test-cursor` the schema-compiled reader, whose oracle is the `Value` path: both decode the same fastavro fixtures and two real Iceberg manifests, field by field, and a second pass must not grow the slot buffers. `pixi run -e codecs crosscheck` has fastavro read the files this writer produced, one per codec. CI runs the suites on stable 1.2.0 and nightly, on macOS and Linux.
+`pixi run test` runs the core suite and `test-cursor` the schema-compiled reader, whose oracle is the `Value` path: both decode the same fastavro fixtures and two real Iceberg manifests, field by field, and a second pass must not grow the slot buffers. `pixi run -e codecs crosscheck` has fastavro read the files this writer produced, one per codec. CI runs the suites on stable 1.2.0 and nightly, on macOS and Linux.

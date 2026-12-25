@@ -13,7 +13,7 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 ```sh
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi add "mojo-compiler==1.3.0"
 pixi shelf add deflate-mojo    # no other tins: no dependencies at all
 ```
 
@@ -72,4 +72,4 @@ Everything is exported from `deflate`, and everything takes and returns bytes: a
 
 ## Tests
 
-`pixi run test` runs two suites, on nightly by default and on Mojo 1.2.0 with `-e stable`. `test_deflate.mojo` checks `inflate` against fixtures written by Python's `zlib`, one per block type, as well as round trips. `test_gzip.mojo` checks `gunzip` against `.gz` files from Python's `gzip`, one per header flag plus multi-member and padded files, and against corrupted and truncated copies of them. CI runs both suites and `pixi run lint` on Linux and macOS.
+`pixi run test` runs three suites on Mojo 1.3.0. `test_deflate.mojo` checks `inflate` against fixtures written by Python's `zlib`, one per block type, as well as round trips. `test_gzip.mojo` checks `gunzip` against `.gz` files from Python's `gzip`, one per header flag plus multi-member and padded files, and against corrupted and truncated copies of them. CI runs both suites and `pixi run lint` on Linux and macOS.

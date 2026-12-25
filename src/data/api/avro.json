@@ -1,10 +1,10 @@
 {
  "tin": "avro",
- "version": "0.4.5",
- "rev": "d5b26ccefa8c49cc3af517731f5df104762119e0",
+ "version": "0.5.6",
+ "rev": "c39702407cb50150447b6cdba1f747a3f099a452",
  "package": "avro",
  "path": "src/avro",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "Apache Avro in pure Mojo — the `avro` package of avro.mojo.",
  "description": "Part of magmalake: data lake building blocks in Mojo.\n\n```mojo\nfrom avro import DataFileReader\n\nvar r = DataFileReader.open(\"manifest.avro\")\nwhile r.has_next():\n    var rec = r.next()\n    print(rec.field(\"manifest_path\").as_string())\n```\n\n`Value` is the general reader. When the schema is known and the file is\nlarge — a scan planner walking manifests, say — `RecordCursor` compiles the\nschema into a decode plan once and then reads records into reused buffers,\nabout ten times faster and with no per-record allocation:\n\n```mojo\nfrom avro import RecordCursor\n\nvar c = RecordCursor.open(\"manifest.avro\", [\"manifest_path\"])\nvar path = c.plan.slot_of(\"manifest_path\")\nwhile c.next():\n    print(c.get_str(path))\n```\n\nEverything reachable from this module works on the `null` and `deflate` block\ncodecs, which need nothing but the sibling `deflate.mojo` tin — raw DEFLATE,\npure Mojo, no FFI. `snappy` and `zstandard` live in `avro.ext_snappy` /\n`avro.ext_zstd`, which pull in `snappy.mojo` and `zstd.mojo`.\n\n`inflate` and `deflate` themselves are no longer re-exported here. They moved\nto `deflate.mojo` in avro 0.4.0, because `parquet.mojo` and `iceberg.mojo`\nwanted raw DEFLATE without wanting Avro. Import them from `deflate`.",
  "modules": [
@@ -839,7 +839,7 @@
        "name": "get_bytes",
        "overloads": [
         {
-         "signature": "def get_bytes(self, slot: Int, k: Int = Int(0)) -> Span[UInt8, origin_of(self.reader.block)]",
+         "signature": "def get_bytes(self, slot: Int, k: Int = Int(0)) -> Span[UInt8, origin_of(self.reader.block[\"element\"])]",
          "summary": "A view of the block buffer — valid until the next `next()`."
         }
        ]
@@ -848,7 +848,7 @@
        "name": "get_str",
        "overloads": [
         {
-         "signature": "def get_str(self, slot: Int, k: Int = Int(0)) -> StringSpan[origin_of(self.reader.block)]",
+         "signature": "def get_str(self, slot: Int, k: Int = Int(0)) -> StringSpan[origin_of(self.reader.block[\"element\"])]",
          "summary": "The field as text, without copying. Same lifetime as `get_bytes`."
         }
        ]
@@ -916,7 +916,7 @@
   {
    "path": "avro.datafile",
    "summary": "Avro Object Container Files — the reader and the writer.",
-   "description": "An OCF is `Obj\\x01`, a `map<bytes>` of file metadata (carrying at least\n`avro.schema`, and usually `avro.codec`), a 16-byte sync marker, and then a\nrun of blocks, each `count · size · data · sync`.\n\nApache Iceberg stores its own keys in that same metadata map — `schema`,\n`partition-spec`, `format-version`, `content` — so the metadata is exposed\nboth as raw bytes (`metadata_keys` / `metadata_vals`) and as text\n(`metadata_string`), alongside the parsed `avro.schema`.\n\nThe metadata is kept as two parallel lists rather than a `Dict`, in the order\nthe file wrote them. A file has a handful of entries, so a linear scan over\n`StringSlice`s beats hashing — and, unlike a `Dict`, looking one up does not\nhave to build a `String` first. `metadata_map()` still hands back a `Dict` for\ncallers that want one.",
+   "description": "An OCF is `Obj\\x01`, a `map<bytes>` of file metadata (carrying at least\n`avro.schema`, and usually `avro.codec`), a 16-byte sync marker, and then a\nrun of blocks, each `count · size · data · sync`.\n\nApache Iceberg stores its own keys in that same metadata map — `schema`,\n`partition-spec`, `format-version`, `content` — so the metadata is exposed\nboth as raw bytes (`metadata_keys` / `metadata_vals`) and as text\n(`metadata_string`), alongside the parsed `avro.schema`.\n\nThe metadata is kept as two parallel lists rather than a `Dict`, in the order\nthe file wrote them. A file has a handful of entries, so a linear scan over\n`StringSpan`s beats hashing — and, unlike a `Dict`, looking one up does not\nhave to build a `String` first. `metadata_map()` still hands back a `Dict` for\ncallers that want one.",
    "aliases": [
     {
      "name": "MAGIC0",
@@ -1050,7 +1050,7 @@
         {
          "signature": "def metadata_index(self, key: StringSpan) -> Int",
          "summary": "Where `key` sits in `metadata_keys`/`metadata_vals`, or -1.",
-         "description": "`Span(reader.metadata_vals[i])` then reads the entry's raw bytes\nwithout copying them.\n\nA linear scan, and deliberately so: a file has a handful of metadata\nentries, and this compares `StringSlice`s rather than allocating a\n`String` to hash the way a `Dict` lookup would."
+         "description": "`Span(reader.metadata_vals[i])` then reads the entry's raw bytes\nwithout copying them.\n\nA linear scan, and deliberately so: a file has a handful of metadata\nentries, and this compares `StringSpan`s rather than allocating a\n`String` to hash the way a `Dict` lookup would."
         }
        ]
       },
