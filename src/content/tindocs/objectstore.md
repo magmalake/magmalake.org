@@ -96,4 +96,4 @@ Also exported: `sha256`, `sha256_hex`, `hmac_sha256` and `Sha256` (pure Mojo, on
 
 ## Tests
 
-`pixi run test` starts a local HTTP server and MinIO (from conda-forge's `minio-server`), then runs the suite: SHA-256 and HMAC against FIPS 180-4 and RFC 4231 and 1000 random buffers cross-checked against OpenSSL, all 37 usable cases of the AWS SigV4 test suite at every stage, connection reuse counted from both ends, and S3 end to end against MinIO. It also checks that the shim loads with `CONDA_PREFIX` unset. CI runs `pixi run check` (tests plus the CLI build) on Linux and macOS, on the stable and nightly toolchains.
+`pixi run test` starts a local HTTP server and MinIO (from conda-forge's `minio-server`), then runs the suite: SHA-256 and HMAC against FIPS 180-4 and RFC 4231 and 1000 random buffers cross-checked against OpenSSL, all 37 usable cases of the AWS SigV4 test suite at every stage, connection reuse counted from both ends, and S3 end to end against MinIO. It also checks that the shim loads with `CONDA_PREFIX` unset. CI runs `pixi run check` (tests plus the CLI build) on Linux and macOS, on Mojo 1.3.0.
