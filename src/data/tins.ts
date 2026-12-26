@@ -25,6 +25,10 @@ export interface Tin {
   /** The Mojo release `version` was built with, for its install commands.
    * Unset means DEFAULT_MOJO in install.ts. */
   mojo?: string;
+  /** Its prebuilt conda package on Mojo Forge (forge.mojolang.org), once
+   * published there: the package's name, its version and the Mojo release that
+   * version needs. */
+  forge?: { pkg: string; version: string; mojo: string };
   tier: Tier;
   /** Unset means "shelf". */
   status?: Status;
@@ -308,6 +312,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/thrift.mojo",
     benchmarks: "https://magmalake.github.io/thrift.mojo/benchmarks/",
     version: "0.1.3",
+    forge: { pkg: "thrift", version: "0.2.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Apache Thrift serialization in pure Mojo — compact and binary protocols — plus every struct, union and enum of the Parquet metadata schema, generated ahead of time.",
@@ -383,6 +388,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/snappy.mojo",
     benchmarks: "https://magmalake.github.io/snappy.mojo/benchmarks/",
     version: "0.1.4",
+    forge: { pkg: "snappy", version: "0.2.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Snappy in pure Mojo — the raw block format and the CRC-32C-checksummed framing format. No FFI, no C dependency.",
@@ -400,6 +406,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/deflate.mojo",
     version: "0.3.6",
     mojo: "1.3.0",
+    forge: { pkg: "deflate", version: "0.3.6", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "DEFLATE (RFC 1951) and gzip (RFC 1952) in pure Mojo, the compression inside Avro's deflate codec and Parquet's GZIP codec. No FFI, no libz.",
@@ -419,6 +426,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/hashes.mojo",
     benchmarks: "https://magmalake.github.io/hashes.mojo/benchmarks/",
     version: "0.1.3",
+    forge: { pkg: "hashes", version: "0.2.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "The three hashes Iceberg and Parquet actually need — CRC-32, MurmurHash3 x86-32 and XXH64 — in pure Mojo, with no dependencies and no FFI.",
@@ -437,6 +445,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/memory-region.mojo",
     version: "0.2.6",
     mojo: "1.3.0",
+    forge: { pkg: "memory-region", version: "0.2.6", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "A region of bytes, on the heap or in a shared mapping, carved by a bump allocator that returns offsets rather than pointers, so whatever is built in it reads the same in any process that maps it.",
@@ -472,6 +481,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/threads.mojo",
     version: "0.7.6",
     mojo: "1.3.0",
+    forge: { pkg: "threads", version: "0.7.6", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Minimal OS threads for Mojo: spawn and join pthreads, share state through atomics and a mutex, and fan a loop out over cores with parallel_for. A stopgap, distilled from flare, until the language ships its own.",

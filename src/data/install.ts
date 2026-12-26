@@ -1,10 +1,10 @@
 /**
- * Installing a tin, two ways: with mojoshelf's `pixi shelf add`, or with
- * plain pixi as a git dependency at the commit the tin's version was
- * published from (src/data/tincommits.json, from scripts/tin-commits.mjs).
- * The tin pages, the maintainers' runbook and the tindocs
- * Markdown (src/integrations/install-tabs.mjs) all build their install tabs
- * here.
+ * Installing a tin: as a prebuilt package from Mojo Forge, for the tins
+ * published there; with mojoshelf's `pixi shelf add`; or with plain pixi as a
+ * git dependency at the commit the tin's version was published from
+ * (src/data/tincommits.json, from scripts/tin-commits.mjs). The tin pages, the
+ * maintainers' runbook and the tindocs Markdown
+ * (src/integrations/install-tabs.mjs) all build their install tabs here.
  */
 import { tins, type Tin } from "./tins";
 import commits from "./tincommits.json";
@@ -44,6 +44,15 @@ export function plainAddOf(t: Tin): string {
   return `pixi add ${t.pkg} --git ${t.repo} --rev ${c.commit}${sub}`;
 }
 
+/** A new project with the tin from Mojo Forge. conda-forge comes first: with
+ * Forge ahead of it, a Forge package hides conda-forge's of the same name.
+ * The tin is tied to Forge for the same reason: plain `pixi add snappy` would
+ * install conda-forge's C++ library. */
+export const forgeAddOf = (f: NonNullable<Tin["forge"]>): string[] => [
+  "pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app",
+  `pixi add "mojo-compiler==${f.mojo}" "https://forge.mojolang.org::${f.pkg}"`,
+];
+
 export const tinByPkg = (pkg: string): Tin | undefined => tins.find((t) => t.pkg === pkg);
 
 export type Tab = { id: string; label: string; code: string; note?: string; href?: string; mojo?: boolean };
@@ -51,10 +60,14 @@ export type Tab = { id: string; label: string; code: string; note?: string; href
 const SHELF_NOTE = `<code>pixi shelf</code> comes with mojoshelf: <a href="${MOJOSHELF_INSTALL}" rel="noopener">install it first</a>.`;
 const PLAIN_NOTE = `No mojoshelf needed. If pixi reports duplicate records, the mojoshelf tab picks revisions that agree.`;
 
+const forgeNote = (f: NonNullable<Tin["forge"]>): string =>
+  `Prebuilt ${f.version} from <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, for macOS (Apple silicon) and Linux (x86-64). It needs exactly Mojo ${f.mojo}. Don't combine it with mojoshelf tins that bring this one themselves: both would install the same file.`;
+
 /**
- * The two install tabs for a block of shell holding `pixi shelf add <pkg>`.
+ * The install tabs for a block of shell holding `pixi shelf add <pkg>`.
  * `shelf` is the block as written; the plain tab swaps that line for the git
- * dependency, and puts the prerequisites first when the block lacks them.
+ * dependency, and puts the prerequisites first when the block lacks them. A
+ * tin on Mojo Forge gets a tab for that first.
  */
 export function installTabs(id: string, shelf: string): Tab[] {
   const lines = shelf.split("\n");
@@ -66,7 +79,11 @@ export function installTabs(id: string, shelf: string): Tab[] {
   const before = lines.slice(0, at);
   const prereqs = before.some((l) => l.startsWith("pixi init")) ? [] : prereqsOf(t);
   const plain = [...prereqs, ...before, ...PLAIN_CAVEAT, plainAddOf(t), ...lines.slice(at + 1)];
+  const forge: Tab[] = t.forge
+    ? [{ id: `${id}-forge`, label: "Mojo Forge", code: [...forgeAddOf(t.forge), ...lines.slice(at + 1)].join("\n"), note: forgeNote(t.forge) }]
+    : [];
   return [
+    ...forge,
     { id: `${id}-shelf`, label: "mojoshelf", code: shelf, note: SHELF_NOTE },
     { id: `${id}-pixi`, label: "plain pixi", code: plain.join("\n"), note: PLAIN_NOTE },
   ];

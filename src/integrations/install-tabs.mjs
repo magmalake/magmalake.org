@@ -2,10 +2,11 @@
 /**
  * A remark plugin for the tindocs Markdown (src/content/tindocs/):
  *
- *   1. a shell block holding `pixi shelf add <pkg>` becomes two tabs, the
- *      block as written and the same install with plain pixi, from
- *      installTabs in src/data/install.ts. The markup is CodeTabs.astro's;
- *      its styles and script are loaded by src/pages/s/[tin]/docs.astro;
+ *   1. a shell block holding `pixi shelf add <pkg>` becomes tabs: the block
+ *      as written, the same install with plain pixi, and the Mojo Forge
+ *      package if the tin has one, from installTabs in src/data/install.ts.
+ *      The markup is CodeTabs.astro's; its styles and script are loaded by
+ *      src/pages/s/[tin]/docs.astro;
  *   2. the first mention of mojoshelf or `pixi shelf` before that block links
  *      to mojoshelf's install instructions. The mojoshelf tab's note links
  *      there too, so a page whose first mention is the block needs no more.
