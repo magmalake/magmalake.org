@@ -350,16 +350,17 @@ export const tins: Tin[] = [
   },
   {
     name: "lz4",
-    short: "liblz4",
+    short: "pure Mojo",
     pkg: "lz4-mojo",
     repo: "https://github.com/magmalake/lz4.mojo",
     benchmarks: "https://magmalake.github.io/lz4.mojo/benchmarks/",
     version: "0.2.6",
     mojo: "1.3.0",
+    forge: { pkg: "lz4", version: "0.3.0", mojo: "1.3.0" },
     tier: "primitive",
     what:
-      "A Mojo binding to liblz4 covering the block format, the frame format and the legacy Hadoop framing that older Parquet files still use.",
-    oracle: "CPython's lz4 package, on known vectors and round trips",
+      "LZ4 in pure Mojo, covering the block format, the frame format and the legacy Hadoop framing that older Parquet files still use.",
+    oracle: "The lz4 command-line tool, both ways, and CPython's lz4 package on known vectors",
     bullets: [
       "LZ4_RAW blocks for Parquet pages",
       "LZ4F frames for Iceberg Puffin blobs",
@@ -368,20 +369,21 @@ export const tins: Tin[] = [
   },
   {
     name: "brotli",
-    short: "libbrotli",
+    short: "Mojo decoder · libbrotlienc",
     pkg: "brotli-mojo",
     repo: "https://github.com/magmalake/brotli.mojo",
     benchmarks: "https://magmalake.github.io/brotli.mojo/benchmarks/",
     version: "0.2.6",
     mojo: "1.3.0",
+    forge: { pkg: "brotli", version: "0.3.0", mojo: "1.3.0" },
     tier: "primitive",
     what:
-      "A Mojo binding to libbrotli, the last of the seven Parquet page codecs. Bound rather than written: RFC 7932 needs two prefix-code forms, context maps, block-type switching, a distance cache and a 122 KB static dictionary with 121 word transforms that are part of the format itself.",
-    oracle: "CPython's brotli package, on streams it produced and this one had never seen",
+      "Brotli (RFC 7932), the last of the seven Parquet page codecs: decompression in pure Mojo, with the format's 122 KB static dictionary and its 121 word transforms, and compression through libbrotlienc.",
+    oracle: "The brotli command-line tool and CPython's brotli package, on streams they produced",
     bullets: [
       "One-shot compress and decompress, quality 0–11",
       "A Brotli stream records no uncompressed size, so sized and unsized decoding are separate calls",
-      "The shim is dlopen'd once, not per call",
+      "Decompression loads no C library; libbrotlienc loads on the first compress",
     ],
   },
   {

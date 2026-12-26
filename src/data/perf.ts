@@ -197,7 +197,7 @@ export const perfGroups: Group[] = [
       {
         tins: ["lz4"],
         op: "lz4 decompress",
-        note: "FFI — this measures liblz4, not Mojo",
+        note: "0.2.6, through FFI: this measures liblz4, not the Mojo decoder in 0.3.0",
         result: "13.5–20.2 GB/s",
         reference:
           "the range spans compression levels and compressible versus random input",
@@ -205,7 +205,7 @@ export const perfGroups: Group[] = [
       {
         tins: ["brotli"],
         op: "brotli decompress",
-        note: "FFI — this measures libbrotli, not Mojo",
+        note: "0.2.6, through FFI: this measures libbrotli, not the Mojo decoder in 0.3.0",
         result: "2.4 GB/s",
       },
       {
