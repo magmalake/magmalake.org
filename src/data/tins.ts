@@ -312,7 +312,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/thrift.mojo",
     benchmarks: "https://magmalake.github.io/thrift.mojo/benchmarks/",
     version: "0.1.3",
-    forge: { pkg: "thrift-mojo", version: "0.2.5", mojo: "1.3.0" },
+    forge: { pkg: "thrift", version: "0.2.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Apache Thrift serialization in pure Mojo — compact and binary protocols — plus every struct, union and enum of the Parquet metadata schema, generated ahead of time.",
@@ -388,7 +388,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/snappy.mojo",
     benchmarks: "https://magmalake.github.io/snappy.mojo/benchmarks/",
     version: "0.1.4",
-    forge: { pkg: "snappy-mojo", version: "0.2.5", mojo: "1.3.0" },
+    forge: { pkg: "snappy", version: "0.2.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Snappy in pure Mojo — the raw block format and the CRC-32C-checksummed framing format. No FFI, no C dependency.",
