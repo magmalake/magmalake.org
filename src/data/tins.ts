@@ -27,8 +27,9 @@ export interface Tin {
   mojo?: string;
   /** Its prebuilt conda package on Mojo Forge (forge.mojolang.org), once
    * published there: the package's name, its version and the Mojo release that
-   * version needs. */
-  forge?: { pkg: string; version: string; mojo: string };
+   * version needs. `with` names the Forge packages it depends on that
+   * conda-forge has under the same name: they must be tied to Forge too. */
+  forge?: { pkg: string; version: string; mojo: string; with?: string[] };
   tier: Tier;
   /** Unset means "shelf". */
   status?: Status;
@@ -151,13 +152,14 @@ export const tins: Tin[] = [
     api: "src/parquet",
     version: "0.17.3",
     mojo: "1.3.0",
+    forge: { pkg: "parquet", version: "0.18.1", mojo: "1.3.0", with: ["snappy", "thrift", "lz4", "brotli"] },
     tier: "format",
     what:
       "The first native Apache Parquet reader and writer in Mojo. It decodes the footer, the page headers, the levels and the values itself, and hands the result back in Arrow memory layout, exportable over the Arrow C Data Interface. That interface is the boundary, not a full Arrow library: there are no compute kernels, no IPC and no Flight.",
     oracle: "pyarrow, value-exact on 33 fixtures; pyarrow reads back every file it writes",
     bullets: [
       "Every physical and logical type, every encoding, v1 and v2 pages",
-      "UNCOMPRESSED, SNAPPY and GZIP with no FFI; ZSTD, BROTLI and LZ4 with parquet-full",
+      "Every codec from 0.18, all decompressed in Mojo; on mojoshelf's 0.17.3, ZSTD, BROTLI and LZ4 need parquet-full",
       "Nested lists, maps and structs reconstructed from definition and repetition levels",
       "Row-group, page-index and bloom-filter pruning; field-id projection for Iceberg",
       "Writes bloom filters for the columns you name, sized to each chunk's distinct values",

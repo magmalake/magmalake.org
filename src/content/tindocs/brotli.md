@@ -4,7 +4,7 @@ checked: 0.3.0
 
 ## What it's for
 
-brotli decompresses Brotli (RFC 7932) in Mojo, and compresses with libbrotlienc, the reference encoder, which it loads the first time you compress something. `BROTLI` is one of Parquet's page codecs, and [parquet-full](/s/parquet-full) uses this to read and write it. Decompression runs at 82 to 109% of libbrotlidec's speed on x86-64 Linux over five inputs, except on integers compressed at quality 9, at 65 to 79%.
+brotli decompresses Brotli (RFC 7932) in Mojo, and compresses with libbrotlienc, the reference encoder, which it loads the first time you compress something. `BROTLI` is one of Parquet's page codecs, and [parquet](/s/parquet) uses this to read and write it. Decompression runs at 82 to 109% of libbrotlidec's speed on x86-64 Linux over five inputs, except on integers compressed at quality 9, at 65 to 79%.
 
 ## Install
 

@@ -47,10 +47,10 @@ export function plainAddOf(t: Tin): string {
 /** A new project with the tin from Mojo Forge. conda-forge comes first: with
  * Forge ahead of it, a Forge package hides conda-forge's of the same name.
  * The tin is tied to Forge for the same reason: plain `pixi add snappy` would
- * install conda-forge's C++ library. */
+ * install conda-forge's C++ library. So are its dependencies in `f.with`. */
 export const forgeAddOf = (f: NonNullable<Tin["forge"]>): string[] => [
   "pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app",
-  `pixi add "mojo-compiler==${f.mojo}" "https://forge.mojolang.org::${f.pkg}"`,
+  `pixi add "mojo-compiler==${f.mojo}" ${[f.pkg, ...(f.with ?? [])].map((p) => `"https://forge.mojolang.org::${p}"`).join(" ")}`,
 ];
 
 export const tinByPkg = (pkg: string): Tin | undefined => tins.find((t) => t.pkg === pkg);

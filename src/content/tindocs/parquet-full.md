@@ -91,7 +91,7 @@ To support a different set of codecs, write your own `CodecSet` the same way; `p
 
 ## Removed in parquet 0.18.0
 
-parquet 0.18.0, a git tag that isn't on mojoshelf, removes this tin: `AllCodecs` moves into [parquet](/s/parquet) and is the default there. Replace `from parquet_full import AllCodecs` with `from parquet import AllCodecs`, or use `ParquetReader` as is. The published 0.4.3 keeps working with the parquet version it pins.
+This tin is only for parquet 0.17 and earlier, the versions on mojoshelf. parquet 0.18, which is on Mojo Forge, removes it: `AllCodecs` moved into [parquet](/s/parquet) and is the default there. Replace `from parquet_full import AllCodecs` with `from parquet import AllCodecs`, or use `ParquetReader` as is. The published 0.4.3 keeps working with the parquet version it pins.
 
 ## Tests
 

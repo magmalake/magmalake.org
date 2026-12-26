@@ -1,10 +1,10 @@
 ---
-checked: 0.17.3
+checked: 0.18.1
 ---
 
 ## What it's for
 
-parquet reads and writes Apache Parquet natively: footer, page headers, levels and values are all decoded in Mojo, and a read comes back as Arrow arrays from [arrow-mlake](/s/arrow-mlake). It is the data-file layer under [iceberg](/s/iceberg), which uses its field-id projection, statistics, page index and bloom filters to plan and prune scans. This tin handles `UNCOMPRESSED`, `SNAPPY` and `GZIP` with no FFI. For `ZSTD`, `BROTLI` and `LZ4`, add [parquet-full](/s/parquet-full) as well: it plugs into the same reader and writer.
+parquet reads and writes Apache Parquet natively: footer, page headers, levels and values are all decoded in Mojo, and a read comes back as Arrow arrays from [arrow-mlake](/s/arrow-mlake). It is the data-file layer under [iceberg](/s/iceberg), which uses its field-id projection, statistics, page index and bloom filters to plan and prune scans. It reads and writes every codec in the spec except the deprecated `LZ4`, which it only reads. All of them decompress in Mojo; only writing `BROTLI` loads a C library.
 
 ## Install
 
@@ -14,10 +14,10 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add parquet-mojo    # brings arrow-mlake, thrift, hashes, snappy, deflate, threads
+pixi shelf add parquet-mojo    # 0.17.3, without ZSTD, BROTLI and LZ4
 ```
 
-Most Parquet in the wild, Iceberg's included, is ZSTD. Unless you control the files you read, add `parquet-full-mojo` instead; see [parquet-full](/s/parquet-full).
+This page describes 0.18.1, which is on Mojo Forge. mojoshelf still has 0.17.3, which on its own handles only `UNCOMPRESSED`, `SNAPPY` and `GZIP`. Most Parquet in the wild, Iceberg's included, is ZSTD, so from mojoshelf add `parquet-full-mojo` instead and pass its `AllCodecs` to the reader and writer; see [parquet-full](/s/parquet-full).
 
 ## Quick start
 
@@ -70,7 +70,7 @@ def main() raises:
 
 Everything below is exported from `parquet`, along with the arrow-mlake types it returns (`RecordBatch`, `ArrayData`, `ArrayArena`, `ArrowType`, `export_c`, `import_c`).
 
-**`ParquetReader[Codecs: CodecSet = DefaultCodecs]`**: one file, projected and read in batches. Pass `AllCodecs` from [parquet-full](/s/parquet-full) as `Codecs` for the FFI codecs.
+**`ParquetReader[Codecs: CodecSet = DefaultCodecs]`**: one file, projected and read in batches. `DefaultCodecs` is `AllCodecs`, every codec below.
 
 - `ParquetReader.open(path: StringSlice) raises -> Self`: reads the whole file into memory.
 - `ParquetReader.open_projected(path: StringSlice, columns: List[String]) raises -> Self`: reads the footer, then only the column chunks those columns need.
@@ -99,26 +99,31 @@ Everything below is exported from `parquet`, along with the arrow-mlake types it
 
 **`BloomFilterOptions(var column: String, *, fpp: Float64, ndv: Int = 0, max_bytes: Int)`**, new in 0.17.0: append one to `WriterOptions.bloom_filters` for each column to write a bloom filter for, in every row group. `column` is the leaf's dotted path (`id`, `address.city`, `tags.list.element`). With `ndv` left at 0, each filter is sized for the distinct values its chunk holds. There are none by default.
 
+**Codecs**: `AllCodecs` is the default. `PureCodecs` is for a program that must not load a C library: `UNCOMPRESSED`, `SNAPPY`, `GZIP` and `ZSTD`. Pass it as `ParquetReader[PureCodecs]`.
+
+| codec | read | write | through |
+|---|---|---|---|
+| `UNCOMPRESSED` | yes | yes | |
+| `SNAPPY` | yes | yes | [snappy](/s/snappy) |
+| `GZIP` | yes | yes | [deflate](/s/deflate) |
+| `ZSTD` | yes | yes | [zstd](/s/zstd) |
+| `BROTLI` | yes | yes, at quality 5 | [brotli](/s/brotli); writing loads libbrotlienc |
+| `LZ4_RAW` | yes | yes | [lz4](/s/lz4) |
+| `LZ4` (deprecated) | yes, Hadoop-framed or a bare block | no | [lz4](/s/lz4) |
+
+To write with one, set `WriterOptions.codec` to a value such as `CompressionCodec.ZSTD.value`, from `thrift`, which comes with the tin.
+
 Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_by_id`, `leaf_by_path`), `decode_stats`, `CodecSet` and `DefaultCodecs`. To probe a file, `ParquetReader.bloom_filter(rg: Int, leaf: Int) raises -> Optional[BloomFilter]` returns a chunk's filter, for `BloomFilter.might_contain(ScalarValue)`, and `dictionary_values(rg, leaf)` returns a chunk's distinct values when all its data pages are certainly dictionary-encoded.
 
 ## Errors and limits
 
 - Errors are `Error`s whose message starts with `parquet:` or the module, such as `parquet.page:` or `parquet.writer:`, and names what was wrong: `parquet: no column named 'x'`, `parquet: row group 12 does not exist`, `parquet.page: CRC32 mismatch on the page at ...`. Truncated or corrupt files raise; they don't crash or read out of bounds.
-- A page in a codec this reader's `CodecSet` lacks raises `parquet: page codec ZSTD is not available — use parquet_full.AllCodecs ...` when the read reaches it. Project that column away and the rest of the file still reads.
+- A page in a codec this reader's `CodecSet` lacks, such as `BROTLI` with `PureCodecs`, raises an error naming the codec when the read reaches it. Project that column away and the rest of the file still reads.
 - With `num_workers` above 1, a failing column chunk raises the same error as it would sequentially, in row-group then column order.
 - One row with more than 2 GiB of `BYTE_ARRAY` data in a column raises: Arrow `large_binary` isn't produced. Larger column chunks read, cut into smaller batches.
 - Not supported: Parquet encryption, and pyarrow's `ARROW:schema` metadata, so a `large_string` column reads as `string`.
 - The writer writes v1 pages with `PLAIN` or `RLE_DICTIONARY` values, statistics, field ids, a page index and bloom filters. It doesn't write v2 pages, the delta or byte-stream-split encodings, page CRCs or `INT96`.
 
-## In 0.18.0, tagged on GitHub only
-
-0.18.0 is the git tag `v0.18.0`. It isn't on mojoshelf, so `pixi shelf add` still installs 0.17.3.
-
-- `AllCodecs` moves into `parquet` and becomes the default, so this tin alone reads and writes every codec, `ZSTD` included. [parquet-full](/s/parquet-full) is removed.
-- `PureCodecs` is the set for a program that must not load a C library: `UNCOMPRESSED`, `SNAPPY`, `GZIP` and `ZSTD`.
-- `DefaultCodecs` is another name for `AllCodecs`.
-- Building from source paths also needs the zstd, lz4 and brotli sources on the include path.
-
 ## Tests
 
-pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling tins checked out beside the repository. The codec tests are [parquet-full](/s/parquet-full)'s.
+pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling tins checked out beside the repository. `pixi run -e codecs test-codecs` reads a fixture with a column per codec against its pyarrow oracle, writes and reads back each codec, and reads the ZSTD Iceberg data files.
