@@ -24,7 +24,7 @@ pixi builds the shim, `libbrotlimojo.dylib` on macOS and `libbrotlimojo.so` on L
 Compress a page at a Parquet-friendly quality, then decode it with and without its size:
 
 ```mojo
-from brotli import compress, decoder_version, decompress, decompress_unsized
+from brotli import compress, decompress, decompress_unsized, encoder_version
 
 
 def main() raises:
@@ -37,7 +37,7 @@ def main() raises:
     var back = decompress(stream, len(page))
     # Anything else: the decoder grows its buffer until the stream fits.
     var again = decompress_unsized(stream)
-    print("libbrotli", decoder_version())
+    print("libbrotli", encoder_version())
     print(len(stream), "bytes,", back == page, again == page)
 ```
 
@@ -60,6 +60,15 @@ The constants are `MIN_QUALITY` (0), `MAX_QUALITY` (11), `DEFAULT_QUALITY` (11),
 - `quality` 11, the default, runs at single-digit MB/s on large inputs; 4 or 5 is the usual choice for Parquet pages.
 - The shim is looked for in `$CONDA_PREFIX/lib`, then next to the executable and in its `../lib`, then on the binary's rpath. If none has it, the first call raises `brotli.mojo: cannot load libbrotlimojo.dylib; looked in: ...` and says to set `CONDA_PREFIX`.
 - The shim is opened once per process and never closed, so page-sized calls stay cheap.
+
+## On main, not released yet
+
+- Decompression is written in Mojo and needs no C library. `compress` and `encoder_version` still use libbrotlienc through the shim, which loads on the first such call.
+- It runs at 82 to 109% of libbrotlidec's speed on x86-64 Linux over five inputs, except on integers compressed at quality 9, at 65 to 79%.
+- `decompress_unsized` decodes once, growing its output as it goes.
+- `decompress_into` may overwrite bytes of `dst` past the count it returns.
+- `decoder_version` is removed.
+- Tested on streams from the `brotli` command-line tool 1.2.1. Not tested against files written by `parquet-mr`. Large-window Brotli raises.
 
 ## Tests
 
