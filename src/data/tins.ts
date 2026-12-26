@@ -196,6 +196,7 @@ export const tins: Tin[] = [
     benchmarks: "https://magmalake.github.io/avro.mojo/benchmarks/",
     version: "0.5.6",
     mojo: "1.3.0",
+    forge: { pkg: "avro", version: "0.5.6", mojo: "1.3.0" },
     tier: "format",
     what:
       "Pure-Mojo Apache Avro: schema parsing, the binary encoding, Object Container Files both ways, and schema resolution. No FFI: its one dependency is deflate-mojo, for the deflate codec.",
@@ -253,6 +254,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/postgres.mojo",
     version: "0.4.6",
     mojo: "1.3.0",
+    forge: { pkg: "postgres", version: "0.4.6", mojo: "1.3.0" },
     tier: "storage",
     what:
       "A PostgreSQL client over libpq: parameterized statements, typed text-format results, transactions with savepoints and COPY, every error carrying its SQLSTATE — and, in a module of its own, a connection pool for a threaded service. A fork of dvirarad/mojo-postgres, rewritten for the 1.x toolchain.",
@@ -273,6 +275,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/arrow-mlake.mojo",
     version: "0.5.3",
     mojo: "1.3.0",
+    forge: { pkg: "arrow-mlake", version: "0.5.3", mojo: "1.3.0" },
     tier: "format",
     what:
       "The Apache Arrow memory layout, the C Data Interface and IPC streams in pure Mojo, with no FFI: its one dependency is memory-region-mojo. A stopgap until marrow, the community Arrow for Mojo, builds on Mojo 1.x.",
