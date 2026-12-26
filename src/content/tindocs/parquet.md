@@ -112,7 +112,7 @@ Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_
 
 ## On main, not released yet
 
-- `AllCodecs` moves into `parquet` and becomes the default, so this tin alone reads and writes every codec, `ZSTD` included. [parquet-full](/s/parquet-full) is deprecated and only re-exports it.
+- `AllCodecs` moves into `parquet` and becomes the default, so this tin alone reads and writes every codec, `ZSTD` included. [parquet-full](/s/parquet-full) is removed.
 - `PureCodecs` is the set for a program that must not load a C library: `UNCOMPRESSED`, `SNAPPY`, `GZIP` and `ZSTD`.
 - `DefaultCodecs` is another name for `AllCodecs`.
 - Building from source paths also needs the zstd, lz4 and brotli sources on the include path.

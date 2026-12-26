@@ -91,7 +91,7 @@ To support a different set of codecs, write your own `CodecSet` the same way; `p
 
 ## On main, not released yet
 
-This tin is deprecated: `AllCodecs` moves into [parquet](/s/parquet) and is the default there. `from parquet_full import AllCodecs` keeps working as a re-export; new code can drop it and use `ParquetReader` as is.
+This tin is removed: `AllCodecs` moves into [parquet](/s/parquet) and is the default there. Replace `from parquet_full import AllCodecs` with `from parquet import AllCodecs`, or use `ParquetReader` as is. The published 0.4.3 keeps working with the parquet version it pins.
 
 ## Tests
 
