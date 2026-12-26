@@ -110,7 +110,9 @@ Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_
 - Not supported: Parquet encryption, and pyarrow's `ARROW:schema` metadata, so a `large_string` column reads as `string`.
 - The writer writes v1 pages with `PLAIN` or `RLE_DICTIONARY` values, statistics, field ids, a page index and bloom filters. It doesn't write v2 pages, the delta or byte-stream-split encodings, page CRCs or `INT96`.
 
-## On main, not released yet
+## In 0.18.0, tagged on GitHub only
+
+0.18.0 is the git tag `v0.18.0`. It isn't on mojoshelf, so `pixi shelf add` still installs 0.17.3.
 
 - `AllCodecs` moves into `parquet` and becomes the default, so this tin alone reads and writes every codec, `ZSTD` included. [parquet-full](/s/parquet-full) is removed.
 - `PureCodecs` is the set for a program that must not load a C library: `UNCOMPRESSED`, `SNAPPY`, `GZIP` and `ZSTD`.
