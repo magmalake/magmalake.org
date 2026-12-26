@@ -1,10 +1,10 @@
 ---
-checked: 0.2.6
+checked: 0.3.0
 ---
 
 ## What it's for
 
-lz4 binds liblz4 through a small C shim it loads at run time, and covers the three LZ4 formats data lakes use: bare blocks for Parquet's `LZ4_RAW` pages, self-describing frames for Iceberg Puffin blobs, and the legacy Hadoop framing older Parquet files still use for `LZ4`. [parquet-full](/s/parquet-full) and [iceberg](/s/iceberg) use it. It is a binding, not an implementation: the speed is liblz4's.
+lz4 is LZ4 written in Mojo, with no C library. It covers the three LZ4 formats data lakes use: bare blocks for Parquet's `LZ4_RAW` pages, self-describing frames for Iceberg Puffin blobs, and the legacy Hadoop framing older Parquet files still use for `LZ4`. [parquet-full](/s/parquet-full) and [iceberg](/s/iceberg) use it. On x86-64 Linux, fast compression runs at 93 to 109% of liblz4's speed. Decompression runs at 81 to 85% on three inputs, and 128% on integers.
 
 ## Install
 
@@ -14,10 +14,10 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add lz4-mojo        # no shelf dependencies; builds the shim against conda-forge lz4-c
+pixi shelf add lz4-mojo        # 0.2.6, the binding to liblz4
 ```
 
-pixi builds the shim, `liblz4mojo.dylib` on macOS and `liblz4mojo.so` on Linux, into the environment's `lib`. You need no link flags.
+This page describes 0.3.0, which is on Mojo Forge. mojoshelf still has 0.2.6, with the same functions and formats: it binds liblz4 through a C shim that pixi builds into the environment's `lib`, and finds it at run time through `CONDA_PREFIX` or the binary's rpath.
 
 ## Quick start
 
@@ -56,9 +56,9 @@ Everything is exported from `lz4`.
 **Frames** (`LZ4F`):
 
 - `compress_frame(data: Span[UInt8, _], level: Int = 0, content_size: Bool = True) raises -> List[UInt8]`: level 0 is the fast encoder, 1 to 12 the HC one. The content size is recorded by default, as Puffin requires.
-- `decompress_frame(data: Span[UInt8, _]) raises -> List[UInt8]`: sized from the header when it has a size; otherwise it grows the buffer and retries.
+- `decompress_frame(data: Span[UInt8, _]) raises -> List[UInt8]`: sized from the header when it has a size; otherwise the output grows as it decodes.
 - `frame_content_size(data: Span[UInt8, _]) raises -> Optional[Int]`: the size in the header, or None.
-- `is_lz4_frame(data: Span[UInt8, _]) -> Bool`: checks the magic number, without loading the library.
+- `is_lz4_frame(data: Span[UInt8, _]) -> Bool`: checks the magic number.
 
 **Legacy Parquet `LZ4`**, read only:
 
@@ -66,21 +66,14 @@ Everything is exported from `lz4`.
 
 ## Errors and limits
 
-- Errors name the call: `lz4.decompress_block failed: corrupt input or destination too small (rc=<n>)`, `lz4.decompress_frame failed: corrupt or truncated input`, `lz4.decompress_hadoop: truncated block`. `frame_content_size` raises on bytes that aren't a frame header.
-- Sizes are C `int` on both sides, so one call handles at most about 2 GiB.
-- LZ4F stores "no size" and "size 0" the same way, so `frame_content_size` returns None for both. Content and block checksums in a frame are verified by liblz4.
-- The shim is looked for in `$CONDA_PREFIX/lib`, then next to the executable and in its `../lib`, then on the binary's rpath. If none has it, the first call raises `lz4.mojo: cannot load liblz4mojo.dylib; looked in: ...` and says to set `CONDA_PREFIX`.
-- The shim is opened once per process and never closed, so page-sized calls stay cheap.
-
-## On main, not released yet
-
-- The codec is written in Mojo. The shim and liblz4 are gone, so there is no library to find at run time and `CONDA_PREFIX` doesn't matter. The functions and formats are the same.
-- Compressed bytes differ from liblz4's. In 1 MiB blocks the fast encoder's output is 0 to 2% larger on the four inputs measured, and the HC encoder's is within 1%.
-- On x86-64 Linux, fast compression runs at 93 to 109% of liblz4's speed. Decompression runs at 81 to 85% on three inputs, and 128% on integers. HC level 12 can be ten times slower on repetitive text.
+- Errors name the call: `lz4.decompress_frame failed: content checksum`, `lz4.decompress_hadoop: truncated block`. `frame_content_size` raises on bytes that aren't a frame header.
+- One block holds at most 2,113,929,216 bytes, just under 2 GiB.
+- LZ4F stores "no size" and "size 0" the same way, so `frame_content_size` returns None for both. Content and block checksums in a frame are verified.
 - `decompress_block_into` may overwrite bytes of `dst` past the count it returns.
+- Compressed bytes differ from liblz4's. In 1 MiB blocks the fast encoder's output is 0 to 2% larger on the four inputs measured, and the HC encoder's is within 1%. HC level 12 can be ten times slower than liblz4's on repetitive text.
 - A frame that needs a dictionary raises.
-- Tested both ways against the `lz4` command-line tool 1.11.1. Not tested against files written by `parquet-mr`.
+- Not tested against files written by `parquet-mr`.
 
 ## Tests
 
-`pixi run test` round-trips blocks and frames from 0 B to 1 MiB, decodes vectors produced by CPython's `lz4` package and baked in as constants, checks the corrupt-input errors and decodes a Hadoop-framed stream it builds itself. It runs again with `CONDA_PREFIX` unset to test the library search. CI runs it on Linux and macOS with Mojo 1.3.0.
+`pixi run test` round-trips blocks and frames from 0 B to 1 MiB, decodes vectors produced by CPython's `lz4` package and baked in as constants, checks the corrupt-input errors and decodes a Hadoop-framed stream it builds itself. It then exchanges frames both ways with the `lz4` command-line tool. CI runs it on Linux and macOS with Mojo 1.3.0.
