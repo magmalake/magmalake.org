@@ -110,6 +110,13 @@ Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_
 - Not supported: Parquet encryption, and pyarrow's `ARROW:schema` metadata, so a `large_string` column reads as `string`.
 - The writer writes v1 pages with `PLAIN` or `RLE_DICTIONARY` values, statistics, field ids, a page index and bloom filters. It doesn't write v2 pages, the delta or byte-stream-split encodings, page CRCs or `INT96`.
 
+## On main, not released yet
+
+- `AllCodecs` moves into `parquet` and becomes the default, so this tin alone reads and writes every codec, `ZSTD` included. [parquet-full](/s/parquet-full) is deprecated and only re-exports it.
+- `PureCodecs` is the set for a program that must not load a C library: `UNCOMPRESSED`, `SNAPPY`, `GZIP` and `ZSTD`.
+- `DefaultCodecs` is another name for `AllCodecs`.
+- Building from source paths also needs the zstd, lz4 and brotli sources on the include path.
+
 ## Tests
 
 pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling tins checked out beside the repository. The codec tests are [parquet-full](/s/parquet-full)'s.

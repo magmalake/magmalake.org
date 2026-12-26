@@ -89,6 +89,10 @@ To support a different set of codecs, write your own `CodecSet` the same way; `p
 - Without this tin, a `DefaultCodecs` reader raises that message when it reaches a page in one of these codecs. Project that column away and the rest of the file still reads.
 - If a shim's shared library can't be found, the codec tins raise an `Error` rather than aborting the process.
 
+## On main, not released yet
+
+This tin is deprecated: `AllCodecs` moves into [parquet](/s/parquet) and is the default there. `from parquet_full import AllCodecs` keeps working as a re-export; new code can drop it and use `ParquetReader` as is.
+
 ## Tests
 
 `pixi run -e codecs test-codecs` (Mojo 1.3.0) reads the fixture with a column per codec against its pyarrow oracle, checks that `AllCodecs` reads everything `DefaultCodecs` does, round-trips a write through each FFI codec, and reads the ZSTD Iceberg data files. CI runs it on Linux for every change, and on macOS nightly. `pixi run -e codecs conformance <parquet-testing>` runs the apache/parquet-testing corpus through `ParquetReader[AllCodecs]`.
