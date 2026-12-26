@@ -4,7 +4,7 @@ checked: 0.3.0
 
 ## What it's for
 
-lz4 is LZ4 written in Mojo, with no C library. It covers the three LZ4 formats data lakes use: bare blocks for Parquet's `LZ4_RAW` pages, self-describing frames for Iceberg Puffin blobs, and the legacy Hadoop framing older Parquet files still use for `LZ4`. [parquet-full](/s/parquet-full) and [iceberg](/s/iceberg) use it. On x86-64 Linux, fast compression runs at 93 to 109% of liblz4's speed. Decompression runs at 81 to 85% on three inputs, and 128% on integers.
+lz4 is LZ4 written in Mojo, with no C library. It covers the three LZ4 formats data lakes use: bare blocks for Parquet's `LZ4_RAW` pages, self-describing frames for Iceberg Puffin blobs, and the legacy Hadoop framing older Parquet files still use for `LZ4`. [parquet](/s/parquet) and [iceberg](/s/iceberg) use it. On x86-64 Linux, fast compression runs at 93 to 109% of liblz4's speed. Decompression runs at 81 to 85% on three inputs, and 128% on integers.
 
 ## Install
 
