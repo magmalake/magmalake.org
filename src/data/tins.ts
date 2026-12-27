@@ -254,7 +254,7 @@ export const tins: Tin[] = [
       "INTEGER, REAL and TEXT columns, with NULL distinct from empty; BLOB columns aren't exposed",
       "Prepared statements with positional parameters, explicit transactions",
       "libsqlite3 opened once per process, not per connection",
-      "Backs the SQL catalog iceberg.mojo uses for PyIceberg parity",
+      "Backed the SQL catalog of iceberg up to 0.17",
     ],
   },
   {
