@@ -1,0 +1,1450 @@
+{
+ "tin": "libc",
+ "version": "0.1.3",
+ "rev": "b45deb4b678e0a38c4a07da2bac9bcc454733395",
+ "package": "libc",
+ "path": "src/libc",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "C library functions, each declared once.",
+ "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes. New ones are only added, so a package\ncan depend on a range of versions.",
+ "modules": [
+  {
+   "path": "libc",
+   "summary": "C library functions, each declared once.",
+   "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes. New ones are only added, so a package\ncan depend on a range of versions."
+  },
+  {
+   "path": "libc.event",
+   "summary": "Readiness: sys/epoll.h, sys/eventfd.h and sys/timerfd.h (Linux), and sys/event.h (macOS).",
+   "functions": [
+    {
+     "name": "epoll_create1",
+     "overloads": [
+      {
+       "signature": "def epoll_create1(flags: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "epoll_ctl",
+     "overloads": [
+      {
+       "signature": "def epoll_ctl[T: AnyType, //](epfd: Int32, op: Int32, fd: Int32, event: ImmPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "epoll_wait",
+     "overloads": [
+      {
+       "signature": "def epoll_wait[T: AnyType, //](epfd: Int32, events: MutPointer[T], maxevents: Int32, timeout_ms: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "eventfd",
+     "overloads": [
+      {
+       "signature": "def eventfd(initval: UInt32, flags: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "timerfd_create",
+     "overloads": [
+      {
+       "signature": "def timerfd_create(clock: Int32, flags: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "timerfd_settime",
+     "overloads": [
+      {
+       "signature": "def timerfd_settime[T: AnyType, //](fd: Int32, flags: Int32, new: ImmPointer[T]) -> c_int",
+       "summary": "`timerfd_settime(2)`, without the previous setting. `new` is a `struct itimerspec`: the interval, then the first expiry, each two 64-bit integers for seconds and nanoseconds."
+      },
+      {
+       "signature": "def timerfd_settime[T: AnyType, O: AnyType, //](fd: Int32, flags: Int32, new: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "kqueue",
+     "overloads": [
+      {
+       "signature": "def kqueue() -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "kevent",
+     "overloads": [
+      {
+       "signature": "def kevent[C: AnyType, E: AnyType, T: AnyType, co: ImmOrigin, eo: MutOrigin, to: ImmOrigin, //](kq: Int32, changes: Optional[Pointer[C, co]], nchanges: Int32, events: Optional[Pointer[E, eo]], nevents: Int32, timeout: Optional[Pointer[T, to]]) -> c_int",
+       "summary": "`kevent(2)`. `timeout` is a `struct timespec`; `None` waits forever."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.file",
+   "summary": "Files and descriptors: unistd.h, fcntl.h, sys/ioctl.h, sys/statvfs.h.",
+   "functions": [
+    {
+     "name": "open",
+     "overloads": [
+      {
+       "signature": "def open[*Ts: TrivialRegisterPassable](path: CStringSpan, flags: Int32, *mode: *Ts.values) -> c_int",
+       "summary": "`open(2)`. Pass a `c_int` mode with `O_CREAT`."
+      }
+     ]
+    },
+    {
+     "name": "read",
+     "overloads": [
+      {
+       "signature": "def read[T: AnyType, //](fd: Int32, buf: MutPointer[T], count: UInt) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "write",
+     "overloads": [
+      {
+       "signature": "def write[T: AnyType, //](fd: Int32, buf: ImmPointer[T], count: UInt) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "close",
+     "overloads": [
+      {
+       "signature": "def close(fd: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "dup",
+     "overloads": [
+      {
+       "signature": "def dup(fd: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "dup2",
+     "overloads": [
+      {
+       "signature": "def dup2(fd: Int32, to: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pipe",
+     "overloads": [
+      {
+       "signature": "def pipe[T: AnyType, //](fds: MutPointer[T]) -> c_int",
+       "summary": "`pipe(2)`. `fds` has room for two `c_int`s: read end, write end."
+      }
+     ]
+    },
+    {
+     "name": "fcntl",
+     "overloads": [
+      {
+       "signature": "def fcntl[*Ts: TrivialRegisterPassable](fd: Int32, cmd: Int32, *args: *Ts.values) -> c_int",
+       "summary": "`fcntl(2)`. Variadic after `cmd`: a `c_int`, or a pointer for locks."
+      }
+     ]
+    },
+    {
+     "name": "ioctl",
+     "overloads": [
+      {
+       "signature": "def ioctl[*Ts: TrivialRegisterPassable](fd: Int32, request: Scalar[_c_long_dtype[True]()], *args: *Ts.values) -> c_int",
+       "summary": "`ioctl(2)`. Variadic after `request`."
+      }
+     ]
+    },
+    {
+     "name": "ftruncate",
+     "overloads": [
+      {
+       "signature": "def ftruncate(fd: Int32, length: Scalar[_c_long_dtype()]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "isatty",
+     "overloads": [
+      {
+       "signature": "def isatty(fd: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "rename",
+     "overloads": [
+      {
+       "signature": "def rename(old: CStringSpan, new: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "unlink",
+     "overloads": [
+      {
+       "signature": "def unlink(path: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "statvfs",
+     "overloads": [
+      {
+       "signature": "def statvfs[T: AnyType, //](path: CStringSpan, buf: MutPointer[T]) -> c_int",
+       "summary": "`statvfs(3)`. `buf` is a `struct statvfs`: 112 bytes on Linux x86-64 and arm64, 64 on macOS."
+      }
+     ]
+    },
+    {
+     "name": "utimes",
+     "overloads": [
+      {
+       "signature": "def utimes[T: AnyType, o: ImmOrigin, //](path: CStringSpan, times: Optional[Pointer[T, o]]) -> c_int",
+       "summary": "`utimes(2)`. `times` is two `struct timeval`s; `None` means now."
+      },
+      {
+       "signature": "def utimes(path: CStringSpan) -> c_int",
+       "summary": "`utimes(2)` with no times: sets both to now."
+      }
+     ]
+    },
+    {
+     "name": "access",
+     "overloads": [
+      {
+       "signature": "def access(path: CStringSpan, mode: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "chdir",
+     "overloads": [
+      {
+       "signature": "def chdir(path: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "chmod",
+     "overloads": [
+      {
+       "signature": "def chmod(path: CStringSpan, mode: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "creat",
+     "overloads": [
+      {
+       "signature": "def creat(path: CStringSpan, mode: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "flock",
+     "overloads": [
+      {
+       "signature": "def flock(fd: Int32, operation: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getcwd",
+     "overloads": [
+      {
+       "signature": "def getcwd[T: AnyType, //](buf: MutPointer[T], size: UInt) -> Bool",
+       "summary": "`getcwd(3)`: writes the path to `buf`. False on failure, where C returns NULL."
+      }
+     ]
+    },
+    {
+     "name": "link",
+     "overloads": [
+      {
+       "signature": "def link(old: CStringSpan, new: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "mkdtemp",
+     "overloads": [
+      {
+       "signature": "def mkdtemp[T: AnyType, //](template: MutPointer[T]) -> Bool",
+       "summary": "`mkdtemp(3)`: makes a directory and writes its name over the final `XXXXXX` of `template`. False on failure, where C returns NULL."
+      }
+     ]
+    },
+    {
+     "name": "openat",
+     "overloads": [
+      {
+       "signature": "def openat[*Ts: TrivialRegisterPassable](dir: Int32, path: CStringSpan, flags: Int32, *args: *Ts.values) -> c_int",
+       "summary": "`openat(2)`. Variadic after `flags`: the mode, as a `c_int`."
+      }
+     ]
+    },
+    {
+     "name": "pipe2",
+     "overloads": [
+      {
+       "signature": "def pipe2[T: AnyType, //](fds: MutPointer[T], flags: Int32) -> c_int",
+       "summary": "`pipe2(2)`, Linux only. `fds` has room for two `c_int`s."
+      }
+     ]
+    },
+    {
+     "name": "readlink",
+     "overloads": [
+      {
+       "signature": "def readlink[T: AnyType, //](path: CStringSpan, buf: MutPointer[T], size: UInt) -> c_ssize_t",
+       "summary": "`readlink(2)`. What it writes has no NUL at the end."
+      }
+     ]
+    },
+    {
+     "name": "realpath",
+     "overloads": [
+      {
+       "signature": "def realpath[T: AnyType, //](path: CStringSpan, resolved: MutPointer[T]) -> Bool",
+       "summary": "`realpath(3)`. `resolved` has room for `PATH_MAX` bytes: 4096 on Linux and 1024 on macOS. False on failure, where C returns NULL."
+      }
+     ]
+    },
+    {
+     "name": "statfs",
+     "overloads": [
+      {
+       "signature": "def statfs[T: AnyType, //](path: CStringSpan, buf: MutPointer[T]) -> c_int",
+       "summary": "`statfs(2)`. `buf` is a `struct statfs`: 120 bytes on Linux, 2168 on macOS."
+      }
+     ]
+    },
+    {
+     "name": "umask",
+     "overloads": [
+      {
+       "signature": "def umask(mask: UInt32) -> c_uint"
+      }
+     ]
+    },
+    {
+     "name": "symlink",
+     "overloads": [
+      {
+       "signature": "def symlink(target: CStringSpan, path: CStringSpan) -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.mach",
+   "summary": "Mach calls, macOS only: mach/mach_host.h and mach/vm_map.h.",
+   "description": "A port is a `c_uint`.",
+   "functions": [
+    {
+     "name": "mach_host_self",
+     "overloads": [
+      {
+       "signature": "def mach_host_self() -> c_uint"
+      }
+     ]
+    },
+    {
+     "name": "task_self_trap",
+     "overloads": [
+      {
+       "signature": "def task_self_trap() -> c_uint",
+       "summary": "This process's task port, `mach_task_self()` in C."
+      }
+     ]
+    },
+    {
+     "name": "host_processor_info",
+     "overloads": [
+      {
+       "signature": "def host_processor_info[N: AnyType, I: AnyType, C: AnyType, //](host: UInt32, flavor: Int32, processors: MutPointer[N], info: MutPointer[I], count: MutPointer[C]) -> c_int",
+       "summary": "`info` receives the address of `count` 32-bit numbers, which the caller frees with `vm_deallocate`."
+      }
+     ]
+    },
+    {
+     "name": "host_statistics64",
+     "overloads": [
+      {
+       "signature": "def host_statistics64[I: AnyType, C: AnyType, //](host: UInt32, flavor: Int32, info: MutPointer[I], count: MutPointer[C]) -> c_int",
+       "summary": "`count` is a `c_uint`: the room in `info` in 32-bit numbers, then how many were written."
+      }
+     ]
+    },
+    {
+     "name": "vm_deallocate",
+     "overloads": [
+      {
+       "signature": "def vm_deallocate(task: UInt32, address: UInt, size: UInt) -> c_int",
+       "summary": "`address` is an integer in C too."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.memory",
+   "summary": "Memory mappings: sys/mman.h.",
+   "functions": [
+    {
+     "name": "mmap",
+     "overloads": [
+      {
+       "signature": "def mmap(length: UInt, prot: Int32, flags: Int32, fd: Int32, offset: Scalar[_c_long_dtype()]) -> MutPointer[NoneType, MutUnsafeUntrackedOrigin]",
+       "summary": "`mmap(2)` at an address the kernel picks. It failed if the address is -1 (`MAP_FAILED`)."
+      },
+      {
+       "signature": "def mmap[T: AnyType, //](addr: MutPointer[T], length: UInt, prot: Int32, flags: Int32, fd: Int32, offset: Scalar[_c_long_dtype()]) -> MutPointer[NoneType, MutUnsafeUntrackedOrigin]",
+       "summary": "`mmap(2)` at or near `addr`."
+      }
+     ]
+    },
+    {
+     "name": "munmap",
+     "overloads": [
+      {
+       "signature": "def munmap[T: AnyType, //](addr: MutPointer[T], length: UInt) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "msync",
+     "overloads": [
+      {
+       "signature": "def msync[T: AnyType, //](addr: MutPointer[T], length: UInt, flags: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getpagesize",
+     "overloads": [
+      {
+       "signature": "def getpagesize() -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.netdb",
+   "summary": "Names and addresses: netdb.h, arpa/inet.h and ifaddrs.h.",
+   "functions": [
+    {
+     "name": "getaddrinfo",
+     "overloads": [
+      {
+       "signature": "def getaddrinfo[H: AnyType, R: AnyType, //](node: CStringSpan, hints: ImmPointer[H], res: MutPointer[R]) -> c_int",
+       "summary": "`getaddrinfo(3)` with no service. `res` receives the list's address; pass it to `freeaddrinfo`."
+      },
+      {
+       "signature": "def getaddrinfo[H: AnyType, R: AnyType, //](node: CStringSpan, service: ImmPointer[Scalar[_c_char_dtype()]], hints: ImmPointer[H], res: MutPointer[R]) -> c_int",
+       "summary": "`getaddrinfo(3)` with a service name or port number."
+      }
+     ]
+    },
+    {
+     "name": "freeaddrinfo",
+     "overloads": [
+      {
+       "signature": "def freeaddrinfo[T: AnyType, //](res: MutPointer[T])"
+      }
+     ]
+    },
+    {
+     "name": "gai_strerror",
+     "overloads": [
+      {
+       "signature": "def gai_strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
+      }
+     ]
+    },
+    {
+     "name": "inet_pton",
+     "overloads": [
+      {
+       "signature": "def inet_pton[T: AnyType, //](family: Int32, src: CStringSpan, dst: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "inet_ntop",
+     "overloads": [
+      {
+       "signature": "def inet_ntop[T: AnyType, D: AnyType, //](family: Int32, src: ImmPointer[T], dst: MutPointer[D], size: UInt32) -> Bool",
+       "summary": "`inet_ntop(3)`: writes the text to `dst`. False on failure, where C returns NULL."
+      }
+     ]
+    },
+    {
+     "name": "getifaddrs",
+     "overloads": [
+      {
+       "signature": "def getifaddrs[T: AnyType, //](list: MutPointer[T]) -> c_int",
+       "summary": "`getifaddrs(3)`. `list` receives the list's address; pass it to `freeifaddrs`."
+      }
+     ]
+    },
+    {
+     "name": "freeifaddrs",
+     "overloads": [
+      {
+       "signature": "def freeifaddrs[T: AnyType, //](list: MutPointer[T])"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.process",
+   "summary": "Processes, signals and the system: unistd.h, signal.h, sys/wait.h, sys/resource.h and stdlib.h.",
+   "functions": [
+    {
+     "name": "fork",
+     "overloads": [
+      {
+       "signature": "def fork() -> c_pid_t"
+      }
+     ]
+    },
+    {
+     "name": "waitpid",
+     "overloads": [
+      {
+       "signature": "def waitpid[T: AnyType, //](pid: Int32, status: MutPointer[T], options: Int32) -> c_pid_t",
+       "summary": "`waitpid(2)`. `status` is a `c_int`. It can't be NULL here: the standard library declares a plain pointer."
+      }
+     ]
+    },
+    {
+     "name": "kill",
+     "overloads": [
+      {
+       "signature": "def kill(pid: Int32, sig: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "signal",
+     "overloads": [
+      {
+       "signature": "def signal(sig: Int32, handler: def(Int32) abi(\"C\") thin -> None) -> Int",
+       "summary": "`signal(3)`. Returns the previous handler's address, or -1."
+      }
+     ]
+    },
+    {
+     "name": "getpid",
+     "overloads": [
+      {
+       "signature": "def getpid() -> c_pid_t"
+      }
+     ]
+    },
+    {
+     "name": "getppid",
+     "overloads": [
+      {
+       "signature": "def getppid() -> c_pid_t"
+      }
+     ]
+    },
+    {
+     "name": "gethostname",
+     "overloads": [
+      {
+       "signature": "def gethostname[T: AnyType, //](name: MutPointer[T], len: UInt) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sysconf",
+     "overloads": [
+      {
+       "signature": "def sysconf(name: Int32) -> c_long"
+      }
+     ]
+    },
+    {
+     "name": "strerror",
+     "overloads": [
+      {
+       "signature": "def strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
+      }
+     ]
+    },
+    {
+     "name": "proc_pidinfo",
+     "overloads": [
+      {
+       "signature": "def proc_pidinfo[T: AnyType, //](pid: Int32, flavor: Int32, arg: UInt64, buf: MutPointer[T], size: Int32) -> c_int",
+       "summary": "`proc_pidinfo`, macOS only (libproc.h)."
+      }
+     ]
+    },
+    {
+     "name": "ns_get_executable_path",
+     "overloads": [
+      {
+       "signature": "def ns_get_executable_path[T: AnyType, S: AnyType, //](buf: MutPointer[T], size: MutPointer[S]) -> c_int",
+       "summary": "`_NSGetExecutablePath`, macOS only (mach-o/dyld.h). `size` is a `c_uint`."
+      }
+     ]
+    },
+    {
+     "name": "execv",
+     "overloads": [
+      {
+       "signature": "def execv[T: AnyType, //](path: CStringSpan, argv: ImmPointer[T]) -> c_int",
+       "summary": "`execv(3)`. `argv` is an array of C strings that ends with NULL."
+      }
+     ]
+    },
+    {
+     "name": "execve",
+     "overloads": [
+      {
+       "signature": "def execve[T: AnyType, E: AnyType, //](path: CStringSpan, argv: ImmPointer[T], envp: ImmPointer[E]) -> c_int",
+       "summary": "`execve(2)`. `argv` and `envp` are arrays of C strings that end with NULL."
+      }
+     ]
+    },
+    {
+     "name": "execvp",
+     "overloads": [
+      {
+       "signature": "def execvp[T: AnyType, //](file: CStringSpan, argv: ImmPointer[T]) -> c_int",
+       "summary": "`execvp(3)`. `argv` is an array of C strings that ends with NULL."
+      }
+     ]
+    },
+    {
+     "name": "setpgid",
+     "overloads": [
+      {
+       "signature": "def setpgid(pid: Int32, pgid: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "setpriority",
+     "overloads": [
+      {
+       "signature": "def setpriority(which: Int32, who: UInt32, priority: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "wait4",
+     "overloads": [
+      {
+       "signature": "def wait4[T: AnyType, U: AnyType, //](pid: Int32, status: MutPointer[T], options: Int32, usage: MutPointer[U]) -> c_pid_t",
+       "summary": "`wait4(2)`. `status` is a `c_int` and `usage` a `struct rusage`, 144 bytes."
+      }
+     ]
+    },
+    {
+     "name": "getrusage",
+     "overloads": [
+      {
+       "signature": "def getrusage[T: AnyType, //](who: Int32, usage: MutPointer[T]) -> c_int",
+       "summary": "`getrusage(2)`. `usage` is a `struct rusage`, 144 bytes."
+      }
+     ]
+    },
+    {
+     "name": "getrlimit",
+     "overloads": [
+      {
+       "signature": "def getrlimit[T: AnyType, //](resource: Int32, limit: MutPointer[T]) -> c_int",
+       "summary": "`getrlimit(2)`. `limit` is two `UInt64`s: the soft limit, then the hard one."
+      }
+     ]
+    },
+    {
+     "name": "setrlimit",
+     "overloads": [
+      {
+       "signature": "def setrlimit[T: AnyType, //](resource: Int32, limit: ImmPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sigaction",
+     "overloads": [
+      {
+       "signature": "def sigaction[T: AnyType, //](sig: Int32, action: ImmPointer[T]) -> c_int",
+       "summary": "`sigaction(2)`, without the previous action. `action` is a `struct sigaction`: all zero is the default action."
+      },
+      {
+       "signature": "def sigaction[T: AnyType, O: AnyType, //](sig: Int32, action: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sigprocmask",
+     "overloads": [
+      {
+       "signature": "def sigprocmask[T: AnyType, //](how: Int32, set: ImmPointer[T]) -> c_int",
+       "summary": "`sigprocmask(2)`, without the previous mask. `set` is a `sigset_t`: 128 bytes on Linux, 4 on macOS."
+      },
+      {
+       "signature": "def sigprocmask[T: AnyType, O: AnyType, //](how: Int32, set: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "setenv",
+     "overloads": [
+      {
+       "signature": "def setenv(name: CStringSpan, value: CStringSpan, overwrite: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "system",
+     "overloads": [
+      {
+       "signature": "def system(command: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getauxval",
+     "overloads": [
+      {
+       "signature": "def getauxval(type: Scalar[_c_long_dtype[True]()]) -> c_ulong",
+       "summary": "`getauxval(3)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "syscall",
+     "overloads": [
+      {
+       "signature": "def syscall[*Ts: TrivialRegisterPassable](number: Scalar[_c_long_dtype()], *args: *Ts.values) -> c_long",
+       "summary": "`syscall(2)`, Linux only. Variadic after `number`."
+      }
+     ]
+    },
+    {
+     "name": "sysctlbyname",
+     "overloads": [
+      {
+       "signature": "def sysctlbyname[T: AnyType, S: AnyType, //](name: CStringSpan, old: MutPointer[T], old_size: MutPointer[S]) -> c_int",
+       "summary": "`sysctlbyname(3)`, macOS only: reads a value. `old_size` is a `size_t`: the room in `old`, then the size written. `old` can't be NULL here: the standard library declares a plain pointer."
+      }
+     ]
+    },
+    {
+     "name": "dlsym",
+     "overloads": [
+      {
+       "signature": "def dlsym[o: MutOrigin, //](handle: Optional[Pointer[NoneType, o]], name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)`. `None` is NULL."
+      },
+      {
+       "signature": "def dlsym(name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)` in the default scope, `RTLD_DEFAULT`: the program and the libraries it loaded."
+      }
+     ]
+    },
+    {
+     "name": "alarm",
+     "overloads": [
+      {
+       "signature": "def alarm(seconds: UInt32) -> c_uint"
+      }
+     ]
+    },
+    {
+     "name": "getuid",
+     "overloads": [
+      {
+       "signature": "def getuid() -> c_uint"
+      }
+     ]
+    },
+    {
+     "name": "ns_get_environ",
+     "overloads": [
+      {
+       "signature": "def ns_get_environ() -> Pointer[UInt64, MutUnsafeUntrackedOrigin]",
+       "summary": "`_NSGetEnviron`, macOS only (crt_externs.h): where the address of `environ` is."
+      }
+     ]
+    },
+    {
+     "name": "proc_listpids",
+     "overloads": [
+      {
+       "signature": "def proc_listpids[T: AnyType, //](type: UInt32, info: UInt32, buf: MutPointer[T], size: Int32) -> c_int",
+       "summary": "`proc_listpids`, macOS only (libproc.h)."
+      }
+     ]
+    },
+    {
+     "name": "sched_getaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_getaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: MutPointer[T]) -> c_int",
+       "summary": "`sched_getaffinity(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "sched_setaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_setaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: ImmPointer[T]) -> c_int",
+       "summary": "`sched_setaffinity(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "strtod",
+     "overloads": [
+      {
+       "signature": "def strtod(text: CStringSpan) -> Float64",
+       "summary": "`strtod(3)`, without where the number ended."
+      },
+      {
+       "signature": "def strtod[E: AnyType, //](text: CStringSpan, end: MutPointer[E]) -> Float64",
+       "summary": "`strtod(3)`. `end` receives the address after the number."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.pthread",
+   "summary": "Threads: pthread.h and sched.h.",
+   "description": "Attributes, mutexes and condition variables are buffers of the platform's\nsize: 64 bytes hold any of them on Linux and macOS.",
+   "aliases": [
+    {
+     "name": "ThreadArg",
+     "value": "MutPointer[UInt8, MutUnsafeUntrackedOrigin]",
+     "summary": "C's `void *`, as a thread takes and returns it."
+    },
+    {
+     "name": "StartRoutine",
+     "value": "def(ThreadArg) thin -> ThreadArg"
+    }
+   ],
+   "functions": [
+    {
+     "name": "pthread_create",
+     "overloads": [
+      {
+       "signature": "def pthread_create(thread: MutPointer[UInt64], start: def(ThreadArg) thin -> ThreadArg, arg: ThreadArg) -> c_int",
+       "summary": "`pthread_create(3)` with default attributes."
+      },
+      {
+       "signature": "def pthread_create[T: AnyType, //](thread: MutPointer[UInt64], attr: ImmPointer[T], start: def(ThreadArg) thin -> ThreadArg, arg: ThreadArg) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_join",
+     "overloads": [
+      {
+       "signature": "def pthread_join(thread: UInt64) -> c_int",
+       "summary": "`pthread_join(3)`, without what the thread returned."
+      },
+      {
+       "signature": "def pthread_join[T: AnyType, //](thread: UInt64, result: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_detach",
+     "overloads": [
+      {
+       "signature": "def pthread_detach(thread: UInt64) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_self",
+     "overloads": [
+      {
+       "signature": "def pthread_self() -> pthread_t"
+      }
+     ]
+    },
+    {
+     "name": "pthread_setaffinity_np",
+     "overloads": [
+      {
+       "signature": "def pthread_setaffinity_np[T: AnyType, //](thread: UInt64, size: UInt, cpus: ImmPointer[T]) -> c_int",
+       "summary": "`pthread_setaffinity_np(3)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "pthread_getaffinity_np",
+     "overloads": [
+      {
+       "signature": "def pthread_getaffinity_np[T: AnyType, //](thread: UInt64, size: UInt, cpus: MutPointer[T]) -> c_int",
+       "summary": "`pthread_getaffinity_np(3)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "pthread_attr_init",
+     "overloads": [
+      {
+       "signature": "def pthread_attr_init[T: AnyType, //](attr: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_attr_destroy",
+     "overloads": [
+      {
+       "signature": "def pthread_attr_destroy[T: AnyType, //](attr: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_attr_getstacksize",
+     "overloads": [
+      {
+       "signature": "def pthread_attr_getstacksize[T: AnyType, S: AnyType, //](attr: ImmPointer[T], size: MutPointer[S]) -> c_int",
+       "summary": "`pthread_attr_getstacksize(3)`. `size` is a `size_t`."
+      }
+     ]
+    },
+    {
+     "name": "pthread_attr_setstacksize",
+     "overloads": [
+      {
+       "signature": "def pthread_attr_setstacksize[T: AnyType, //](attr: MutPointer[T], size: UInt) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_mutex_init",
+     "overloads": [
+      {
+       "signature": "def pthread_mutex_init[T: AnyType, //](mutex: MutPointer[T]) -> c_int",
+       "summary": "`pthread_mutex_init(3)` with default attributes. The standard library declares the attributes as a plain pointer, so NULL can't be passed: this makes a default set and passes that."
+      },
+      {
+       "signature": "def pthread_mutex_init[T: AnyType, A: AnyType, //](mutex: MutPointer[T], attr: ImmPointer[A]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_mutex_destroy",
+     "overloads": [
+      {
+       "signature": "def pthread_mutex_destroy[T: AnyType, //](mutex: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_mutex_lock",
+     "overloads": [
+      {
+       "signature": "def pthread_mutex_lock[T: AnyType, //](mutex: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_mutex_trylock",
+     "overloads": [
+      {
+       "signature": "def pthread_mutex_trylock[T: AnyType, //](mutex: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_mutex_unlock",
+     "overloads": [
+      {
+       "signature": "def pthread_mutex_unlock[T: AnyType, //](mutex: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_init",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_init[T: AnyType, //](cond: MutPointer[T]) -> c_int",
+       "summary": "`pthread_cond_init(3)` with default attributes, made as in `pthread_mutex_init`."
+      },
+      {
+       "signature": "def pthread_cond_init[T: AnyType, A: AnyType, //](cond: MutPointer[T], attr: ImmPointer[A]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_destroy",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_destroy[T: AnyType, //](cond: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_wait",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_wait[T: AnyType, M: AnyType, //](cond: MutPointer[T], mutex: MutPointer[M]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_timedwait",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_timedwait[T: AnyType, M: AnyType, A: AnyType, //](cond: MutPointer[T], mutex: MutPointer[M], abstime: ImmPointer[A]) -> c_int",
+       "summary": "`pthread_cond_timedwait(3)`. `abstime` is a `struct timespec`."
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_signal",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_signal[T: AnyType, //](cond: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_cond_broadcast",
+     "overloads": [
+      {
+       "signature": "def pthread_cond_broadcast[T: AnyType, //](cond: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sched_yield",
+     "overloads": [
+      {
+       "signature": "def sched_yield() -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.socket",
+   "summary": "Sockets: sys/socket.h, sys/uio.h and poll.h. Addresses are pointers to any type, so a byte buffer works as a `struct sockaddr`.",
+   "functions": [
+    {
+     "name": "socket",
+     "overloads": [
+      {
+       "signature": "def socket(domain: Int32, type: Int32, protocol: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "socketpair",
+     "overloads": [
+      {
+       "signature": "def socketpair[T: AnyType, //](domain: Int32, type: Int32, protocol: Int32, fds: MutPointer[T]) -> c_int",
+       "summary": "`socketpair(2)`. `fds` has room for two `c_int`s."
+      }
+     ]
+    },
+    {
+     "name": "bind",
+     "overloads": [
+      {
+       "signature": "def bind[T: AnyType, //](fd: Int32, addr: ImmPointer[T], addrlen: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "listen",
+     "overloads": [
+      {
+       "signature": "def listen(fd: Int32, backlog: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "connect",
+     "overloads": [
+      {
+       "signature": "def connect[T: AnyType, //](fd: Int32, addr: ImmPointer[T], addrlen: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "accept",
+     "overloads": [
+      {
+       "signature": "def accept(fd: Int32) -> c_int",
+       "summary": "`accept(2)` without the peer's address."
+      },
+      {
+       "signature": "def accept[T: AnyType, L: AnyType, //](fd: Int32, addr: MutPointer[T], addrlen: MutPointer[L]) -> c_int",
+       "summary": "`accept(2)`. `addrlen` is a `socklen_t`: the room in `addr`, then the size written."
+      }
+     ]
+    },
+    {
+     "name": "accept4",
+     "overloads": [
+      {
+       "signature": "def accept4(fd: Int32, flags: Int32) -> c_int",
+       "summary": "`accept4(2)`, Linux only, without the peer's address."
+      },
+      {
+       "signature": "def accept4[T: AnyType, L: AnyType, //](fd: Int32, addr: MutPointer[T], addrlen: MutPointer[L], flags: Int32) -> c_int",
+       "summary": "`accept4(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "send",
+     "overloads": [
+      {
+       "signature": "def send[T: AnyType, //](fd: Int32, buf: ImmPointer[T], len: UInt, flags: Int32) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "recv",
+     "overloads": [
+      {
+       "signature": "def recv[T: AnyType, //](fd: Int32, buf: MutPointer[T], len: UInt, flags: Int32) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "sendto",
+     "overloads": [
+      {
+       "signature": "def sendto[T: AnyType, A: AnyType, //](fd: Int32, buf: ImmPointer[T], len: UInt, flags: Int32, addr: ImmPointer[A], addrlen: UInt32) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "recvfrom",
+     "overloads": [
+      {
+       "signature": "def recvfrom[T: AnyType, A: AnyType, L: AnyType, //](fd: Int32, buf: MutPointer[T], len: UInt, flags: Int32, addr: MutPointer[A], addrlen: MutPointer[L]) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "writev",
+     "overloads": [
+      {
+       "signature": "def writev[T: AnyType, //](fd: Int32, iov: ImmPointer[T], iovcnt: Int32) -> c_ssize_t",
+       "summary": "`writev(2)`. Each entry of `iov` is an address and a length, both 64 bits."
+      }
+     ]
+    },
+    {
+     "name": "sendmsg",
+     "overloads": [
+      {
+       "signature": "def sendmsg[T: AnyType, //](fd: Int32, msg: ImmPointer[T], flags: Int32) -> c_ssize_t",
+       "summary": "`sendmsg(2)`. `msg` is a `struct msghdr`, whose layout differs between Linux and macOS."
+      }
+     ]
+    },
+    {
+     "name": "sendmmsg",
+     "overloads": [
+      {
+       "signature": "def sendmmsg[T: AnyType, //](fd: Int32, msgs: MutPointer[T], count: UInt32, flags: Int32) -> c_int",
+       "summary": "`sendmmsg(2)`, Linux only. `msgs` is `count` `struct mmsghdr`s, and receives how much of each was sent."
+      }
+     ]
+    },
+    {
+     "name": "recvmmsg",
+     "overloads": [
+      {
+       "signature": "def recvmmsg[T: AnyType, //](fd: Int32, msgs: MutPointer[T], count: UInt32, flags: Int32) -> c_int",
+       "summary": "`recvmmsg(2)` without a timeout, Linux only."
+      },
+      {
+       "signature": "def recvmmsg[T: AnyType, S: AnyType, //](fd: Int32, msgs: MutPointer[T], count: UInt32, flags: Int32, timeout: MutPointer[S]) -> c_int",
+       "summary": "`recvmmsg(2)`, Linux only. `timeout` is a `struct timespec`, and receives the time left."
+      }
+     ]
+    },
+    {
+     "name": "shutdown",
+     "overloads": [
+      {
+       "signature": "def shutdown(fd: Int32, how: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getsockname",
+     "overloads": [
+      {
+       "signature": "def getsockname[T: AnyType, L: AnyType, //](fd: Int32, addr: MutPointer[T], addrlen: MutPointer[L]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getpeername",
+     "overloads": [
+      {
+       "signature": "def getpeername[T: AnyType, L: AnyType, //](fd: Int32, addr: MutPointer[T], addrlen: MutPointer[L]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "setsockopt",
+     "overloads": [
+      {
+       "signature": "def setsockopt[T: AnyType, //](fd: Int32, level: Int32, name: Int32, value: ImmPointer[T], len: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "getsockopt",
+     "overloads": [
+      {
+       "signature": "def getsockopt[T: AnyType, L: AnyType, //](fd: Int32, level: Int32, name: Int32, value: MutPointer[T], len: MutPointer[L]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "poll",
+     "overloads": [
+      {
+       "signature": "def poll[T: AnyType, //](fds: MutPointer[T], nfds: Scalar[platform_map[Optional(String(\"nfds_t\")), linux=Optional(_c_long_dtype[True]()), macos=Optional(DType.uint32)]()], timeout_ms: Int32) -> c_int",
+       "summary": "`poll(2)`. Each entry of `fds` is 8 bytes: a `c_int` descriptor, then two `c_short`s, the events wanted and the events seen."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.spawn",
+   "summary": "Starting programs: spawn.h.",
+   "description": "The attributes and file actions are buffers: 336 and 80 bytes on Linux, and 8\neach on macOS.",
+   "functions": [
+    {
+     "name": "posix_spawn",
+     "overloads": [
+      {
+       "signature": "def posix_spawn[P: AnyType, F: AnyType, A: AnyType, T: AnyType, E: AnyType, //](pid: MutPointer[P], path: CStringSpan, actions: ImmPointer[F], attr: ImmPointer[A], argv: ImmPointer[T], envp: ImmPointer[E]) -> c_int",
+       "summary": "`posix_spawn(3)`. `pid` receives a `c_int`."
+      }
+     ]
+    },
+    {
+     "name": "posix_spawnattr_init",
+     "overloads": [
+      {
+       "signature": "def posix_spawnattr_init[T: AnyType, //](attr: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawnattr_destroy",
+     "overloads": [
+      {
+       "signature": "def posix_spawnattr_destroy[T: AnyType, //](attr: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawnattr_setflags",
+     "overloads": [
+      {
+       "signature": "def posix_spawnattr_setflags[T: AnyType, //](attr: MutPointer[T], flags: Int16) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawnattr_setsigdefault",
+     "overloads": [
+      {
+       "signature": "def posix_spawnattr_setsigdefault[T: AnyType, S: AnyType, //](attr: MutPointer[T], set: ImmPointer[S]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawnattr_setsigmask",
+     "overloads": [
+      {
+       "signature": "def posix_spawnattr_setsigmask[T: AnyType, S: AnyType, //](attr: MutPointer[T], set: ImmPointer[S]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_init",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_init[T: AnyType, //](actions: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_destroy",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_destroy[T: AnyType, //](actions: MutPointer[T]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_addinherit_np",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_addinherit_np[T: AnyType, //](actions: MutPointer[T], fd: Int32) -> c_int",
+       "summary": "Keeps `fd` open in the child. Only on macOS."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.stdio",
+   "summary": "Streams: stdio.h.",
+   "aliases": [
+    {
+     "name": "FilePtr",
+     "value": "Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+     "summary": "C's `FILE *`. `None` is NULL."
+    }
+   ],
+   "functions": [
+    {
+     "name": "fopen",
+     "overloads": [
+      {
+       "signature": "def fopen(path: CStringSpan, mode: CStringSpan) -> FilePtr"
+      }
+     ]
+    },
+    {
+     "name": "fclose",
+     "overloads": [
+      {
+       "signature": "def fclose(stream: FilePtr) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "fflush",
+     "overloads": [
+      {
+       "signature": "def fflush(stream: FilePtr) -> c_int",
+       "summary": "`fflush(3)`. `None` flushes every open output stream."
+      }
+     ]
+    },
+    {
+     "name": "fileno",
+     "overloads": [
+      {
+       "signature": "def fileno(stream: FilePtr) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "fwrite",
+     "overloads": [
+      {
+       "signature": "def fwrite[T: AnyType, //](buf: ImmPointer[T], size: UInt, count: UInt, stream: FilePtr) -> c_size_t"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.time",
+   "summary": "Clocks and sleeping: time.h and unistd.h.",
+   "functions": [
+    {
+     "name": "clock_gettime",
+     "overloads": [
+      {
+       "signature": "def clock_gettime[T: AnyType, //](clock: Int32, ts: MutPointer[T]) -> c_int",
+       "summary": "`clock_gettime(2)`. `ts` is two 64-bit integers: seconds, then nanoseconds."
+      }
+     ]
+    },
+    {
+     "name": "nanosleep",
+     "overloads": [
+      {
+       "signature": "def nanosleep[T: AnyType, //](req: ImmPointer[T]) -> c_int",
+       "summary": "`nanosleep(2)`, without the time left if a signal cuts it short."
+      },
+      {
+       "signature": "def nanosleep[T: AnyType, R: AnyType, //](req: ImmPointer[T], rem: MutPointer[R]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "usleep",
+     "overloads": [
+      {
+       "signature": "def usleep(microseconds: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "overloads": [
+      {
+       "signature": "def time() -> c_long",
+       "summary": "`time(2)`: the seconds since 1970."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.types",
+   "summary": "C types that `std.ffi` has no name for.",
+   "aliases": [
+    {
+     "name": "socklen_t",
+     "value": "c_uint"
+    },
+    {
+     "name": "off_t",
+     "value": "c_long"
+    },
+    {
+     "name": "nfds_t",
+     "value": "Scalar[platform_map[Optional(String(\"nfds_t\")), linux=Optional(_c_long_dtype[True]()), macos=Optional(DType.uint32)]()]",
+     "summary": "64 bits on Linux and 32 on macOS."
+    },
+    {
+     "name": "pthread_t",
+     "value": "UInt64",
+     "summary": "An `unsigned long` on Linux. On macOS it is a pointer in C, but every Mojo library so far declares it as this integer, and the ABI passes both alike."
+    }
+   ]
+  }
+ ]
+}

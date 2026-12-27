@@ -1,17 +1,17 @@
 {
  "tin": "lz4",
- "version": "0.2.6",
- "rev": "937bb9f51f4d61287cba2f1c85c3918f14bedeca",
+ "version": "0.3.0",
+ "rev": "4a6c16a444ffa0b3c77e8b329aa420348caa2d0b",
  "package": "lz4",
  "path": "src/lz4",
  "mojo": "Mojo 1.3.0 (421b1046)",
- "summary": "`lz4` — Mojo bindings to liblz4 (block format + frame format) via a thin C shim (liblz4mojo.{dylib,so}), loaded through an `OwnedDLHandle`.",
- "description": "Two independent codecs live in one liblz4:\n\n- **Block format** (`LZ4_RAW` in Parquet): a bare compressed blob with no\n  size prefix — the uncompressed length must be supplied out of band (that's\n  exactly what a Parquet page header carries). Legacy Parquet's `LZ4`\n  compression carries the same blocks but wrapped in a Hadoop framing of\n  `[BE u32 uncompressed_len][BE u32 compressed_len]` pairs.\n- **Frame format** (`LZ4F`): a self-describing container with a magic\n  number, optional content-size field, and (optionally) checksums. This is\n  the *only* codec Apache Iceberg allows for Puffin file footers, which is\n  why `compress_frame` always sets the content-size flag by default.\n\nMirrors zlib.mojo's FFI pattern: a single-call C wrapper\n(shim/lz4_wrapper.c, built to $CONDA_PREFIX/lib/liblz4mojo.{dylib,so} by the\nlz4-shim pixi package) so Mojo never reads back internal library state after\na foreign call. The handle is opened **once per process** and never closed\n(`_LIB` below) — a `dlopen`/`dlclose` cycle costs hundreds of microseconds,\nfar more than compressing a Parquet page, so opening one per call made the\nbinding's fixed cost dwarf the work it wrapped. It is passed as a borrowed\n(default-convention) parameter to each worker function, so Mojo's ASAP\ndestruction can't `dlclose` the library before the C call inside that worker\nruns.",
+ "summary": "`lz4` — LZ4 in pure Mojo: the block format and the frame format, both ways.",
+ "description": "- **Block format** (`LZ4_RAW` in Parquet): a bare compressed blob with no\n  size prefix — the uncompressed length must be supplied out of band (that's\n  exactly what a Parquet page header carries). Legacy Parquet's `LZ4`\n  compression carries the same blocks but wrapped in a Hadoop framing of\n  `[BE u32 uncompressed_len][BE u32 compressed_len]` pairs.\n- **Frame format** (`LZ4F`): a self-describing container with a magic\n  number, optional content-size field, and (optionally) checksums. This is\n  the *only* LZ4 Apache Iceberg allows in Puffin files, which is why\n  `compress_frame` sets the content-size field by default.\n\nNo C library and no foreign calls. The decoders take untrusted input: a\ncorrupt or truncated one raises, and never reads or writes out of bounds.",
  "modules": [
   {
    "path": "lz4",
-   "summary": "`lz4` — Mojo bindings to liblz4 (block format + frame format) via a thin C shim (liblz4mojo.{dylib,so}), loaded through an `OwnedDLHandle`.",
-   "description": "Two independent codecs live in one liblz4:\n\n- **Block format** (`LZ4_RAW` in Parquet): a bare compressed blob with no\n  size prefix — the uncompressed length must be supplied out of band (that's\n  exactly what a Parquet page header carries). Legacy Parquet's `LZ4`\n  compression carries the same blocks but wrapped in a Hadoop framing of\n  `[BE u32 uncompressed_len][BE u32 compressed_len]` pairs.\n- **Frame format** (`LZ4F`): a self-describing container with a magic\n  number, optional content-size field, and (optionally) checksums. This is\n  the *only* codec Apache Iceberg allows for Puffin file footers, which is\n  why `compress_frame` always sets the content-size flag by default.\n\nMirrors zlib.mojo's FFI pattern: a single-call C wrapper\n(shim/lz4_wrapper.c, built to $CONDA_PREFIX/lib/liblz4mojo.{dylib,so} by the\nlz4-shim pixi package) so Mojo never reads back internal library state after\na foreign call. The handle is opened **once per process** and never closed\n(`_LIB` below) — a `dlopen`/`dlclose` cycle costs hundreds of microseconds,\nfar more than compressing a Parquet page, so opening one per call made the\nbinding's fixed cost dwarf the work it wrapped. It is passed as a borrowed\n(default-convention) parameter to each worker function, so Mojo's ASAP\ndestruction can't `dlclose` the library before the C call inside that worker\nruns.",
+   "summary": "`lz4` — LZ4 in pure Mojo: the block format and the frame format, both ways.",
+   "description": "- **Block format** (`LZ4_RAW` in Parquet): a bare compressed blob with no\n  size prefix — the uncompressed length must be supplied out of band (that's\n  exactly what a Parquet page header carries). Legacy Parquet's `LZ4`\n  compression carries the same blocks but wrapped in a Hadoop framing of\n  `[BE u32 uncompressed_len][BE u32 compressed_len]` pairs.\n- **Frame format** (`LZ4F`): a self-describing container with a magic\n  number, optional content-size field, and (optionally) checksums. This is\n  the *only* LZ4 Apache Iceberg allows in Puffin files, which is why\n  `compress_frame` sets the content-size field by default.\n\nNo C library and no foreign calls. The decoders take untrusted input: a\ncorrupt or truncated one raises, and never reads or writes out of bounds.",
    "functions": [
     {
      "name": "compress_block",
@@ -22,7 +22,7 @@
        "args": [
         {
          "name": "data",
-         "doc": "Bytes to compress."
+         "doc": "Bytes to compress. Empty input compresses to nothing."
         },
         {
          "name": "acceleration",
@@ -41,11 +41,11 @@
        "args": [
         {
          "name": "data",
-         "doc": "Bytes to compress."
+         "doc": "Bytes to compress. Empty input compresses to nothing."
         },
         {
          "name": "level",
-         "doc": "1..12 (LZ4HC_CLEVEL_MIN..MAX); higher is slower and smaller."
+         "doc": "1..12; higher is slower and smaller."
         }
        ]
       }
@@ -57,7 +57,7 @@
       {
        "signature": "def decompress_block_into(data: Span[UInt8], dst: Span[UInt8]) -> Int",
        "summary": "Decompress a raw LZ4 block into a caller-supplied buffer. `dst` must be at least as large as the true uncompressed size — LZ4 blocks carry no size of their own, so this can't grow the buffer for you.",
-       "description": "Returns the number of bytes written."
+       "description": "Returns the number of bytes written. When `dst` is larger than that, some\nof the bytes after them may have been overwritten."
       }
      ]
     },
@@ -75,7 +75,7 @@
      "overloads": [
       {
        "signature": "def compress_frame(data: Span[UInt8], level: Int = Int(0), content_size: Bool = True) -> List[UInt8]",
-       "summary": "Compress to a single LZ4 frame (`LZ4F`) — the format Apache Iceberg requires for Puffin file footers. `content_size=True` (the default, and the Puffin requirement) writes the uncompressed length into the frame header so a reader can size its output buffer up front.",
+       "summary": "Compress to a single LZ4 frame (`LZ4F`) — the format Apache Iceberg requires in Puffin files. `content_size=True` (the default, and the Puffin requirement) writes the uncompressed length into the frame header so a reader can size its output buffer up front.",
        "args": [
         {
          "name": "data",
@@ -99,7 +99,7 @@
       {
        "signature": "def frame_content_size(data: Span[UInt8]) -> Optional[Int]",
        "summary": "Read the uncompressed content size from an LZ4 frame header without decompressing, if the frame carries one.",
-       "description": "Returns `None` if the frame doesn't carry a content size (LZ4F itself\ncan't distinguish \"unspecified\" from a genuine zero-length payload —\nboth are stored as 0), or raises if `data` isn't a valid frame header."
+       "description": "Returns `None` if the frame doesn't carry a content size, or carries 0,\nwhich writers use for \"not given\"; raises if `data` isn't a valid frame\nheader."
       }
      ]
     },
@@ -117,7 +117,7 @@
      "overloads": [
       {
        "signature": "def decompress_frame(data: Span[UInt8]) -> List[UInt8]",
-       "summary": "Decompress a single LZ4 frame. Uses the frame header's content-size field to size the output buffer exactly when present (the case for every frame `compress_frame` produces, and the Puffin convention); otherwise grows the buffer and retries until the whole frame fits."
+       "summary": "Decompress a single LZ4 frame, checking the content size and every checksum it carries. Bytes after the frame are ignored."
       }
      ]
     },

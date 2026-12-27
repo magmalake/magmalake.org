@@ -1,5 +1,5 @@
 ---
-checked: 0.7.3
+checked: 0.8.2
 ---
 
 ## What it's for
@@ -14,10 +14,10 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add objectstore-mojo   # brings evloop-mojo, libcurl and a small C shim over it
+pixi shelf add objectstore-mojo   # 0.7.3, which uses libcurl through a C shim
 ```
 
-libcurl comes from conda-forge with TLS and a CA bundle. The shim is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
+This page describes 0.8.2, which is on Mojo Forge. Its HTTP client is [evloop](/s/evloop)'s, with TLS from conda-forge's OpenSSL 3; there is no C to build. mojoshelf still has 0.7.3. OpenSSL is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
 
 ## Quick start
 
@@ -96,9 +96,7 @@ Everything below is exported from `objectstore`.
 
 **`HttpClient()`**: `get(url, headers, range_start, range_end)`, `head`, `put(url, body, headers)`, `post(url, body, headers)`, `delete`, `request_many(self, reqs: List[BatchRequest], max_parallel: Int = DEFAULT_MAX_PARALLEL) raises -> List[Response]` for a batch of `GET`s and `HEAD`s at once (16 in flight), and the general `request(self, method: String, url: String, headers: List[Header] = List[Header](), body: Span[UInt8, _] = Span[UInt8, ImmUnsafeUntrackedOrigin](), range_start: Int = -1, range_end: Int = -1) raises -> Response`. Its fields are `timeout_ms` (30 s), `follow_redirects` (off), `verify_tls` (on), `pool` and `retry`. **`Response`** has `status`, `headers` and `body`, plus `ok()`, `header(name)`, `text()` and `raise_for_status(what)`. **`Header(name, value)`** is one request header.
 
-**`objectstore.aio`**: reads as [evloop](https://github.com/magmalake/evloop.mojo) futures, for code already inside an evloop task. `ReadRangesMany(resolver, locations, ranges)` is `read_ranges_many` as a future and `RequestMany(client, reqs)` is `request_many`; `block_on` from `evloop` runs either. Only S3 reads overlap: other files, and all files when the block cache is on, are read when the future is first polled.
-
-**`objectstore.http_evloop`**: an HTTP transport with no C shim, over evloop and OpenSSL 3. Call `http_evloop.install()` before the first request to use it; libcurl stays the default.
+**`objectstore.aio`**: reads as [evloop](/s/evloop) futures, for code already inside an evloop task. `ReadRangesMany(resolver, locations, ranges)` is `read_ranges_many` as a future and `RequestMany(client, reqs)` is `request_many`; `block_on` from `evloop` runs either. Only S3 reads overlap: other files, and all files when the block cache is on, are read when the future is first polled.
 
 Also exported: `sha256`, `sha256_hex`, `hmac_sha256` and `Sha256` (pure Mojo, on the ARMv8 and SHA-NI hardware paths), `sign_request` and `presign_query` for SigV4, `parse_uri`, `join`, `parent` and `basename`, and `GcsClient` and `AzureClient`.
 
@@ -109,7 +107,9 @@ Also exported: `sha256`, `sha256_hex`, `hmac_sha256` and `Sha256` (pure Mojo, on
 - Retries: 3 by default, 100 ms doubling to 20 s, on transport failures, 429, 5xx, and S3's `SlowDown` and `RequestTimeout`. A `POST` is retried only when it carries an `Idempotency-Key` header. `RetryPolicy.none()` turns retries off.
 - Setting `s3.endpoint` or `AWS_ENDPOINT_URL[_S3]` switches to path-style addressing (MinIO, R2, Ceph); `s3.path-style-access = false` overrides that. `s3.unsigned-payload` sends `UNSIGNED-PAYLOAD` instead of the body hash; it is off by default.
 - GCS takes a bearer token you already have (`gcs.oauth2.token`) and Azure takes a SAS token (`adls.sas-token`). Service-account JWTs, Azure SharedKey and Entra ID aren't implemented, and neither is REST remote signing (`s3.signer`). Multipart parts go up one at a time from memory.
-- Connections are pooled per thread and reused, and a new thread takes over those of one that has exited. Requests use HTTP/1.1 only. A private pool from `new_connection_pool()` is yours to `free_connection_pool`.
+- HTTP proxies aren't supported: `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy` have no effect, and a request that fails while one applies says so. A URL with `user:password@` is refused.
+- Certificates are checked against OpenSSL's default CA paths, or `SSL_CERT_FILE` and `SSL_CERT_DIR` when set. A redirect to another origin drops `Authorization`, `Cookie` and `X-Amz-Security-Token`.
+- Connections are pooled per thread and reused, and a new thread takes over those of one that has exited. A process forked after a request opens its own. Requests use HTTP/1.1 only. A private pool from `new_connection_pool()` is yours to `free_connection_pool`.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 {
  "tin": "memory-region",
- "version": "0.2.6",
- "rev": "3d3e62fe6dcee35a98aa41506b18d2406fc608e4",
+ "version": "0.2.7",
+ "rev": "4e9006ecb0ced8851dab7787c4175e5dafd3d7cf",
  "package": "memory_region",
  "path": "src/memory_region",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -183,7 +183,7 @@
       {
        "signature": "def open_file(path: String, flags: Int, mode: Int = Int(384)) -> Int",
        "summary": "`open(2)`, as an fd.",
-       "description": "`open` is variadic in C — `int open(const char *, int, ...)` — and a\nvariadic call has a different ABI from a fixed one on arm64, so the\nfixed-argument count has to be declared or the mode lands in the wrong\nplace. It fails at LLVM lowering rather than at the call, so the error\ndoes not point here."
+       "description": "`flags` must have `O_CREAT` for `mode` to count."
       }
      ]
     },

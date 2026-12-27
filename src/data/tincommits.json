@@ -33,8 +33,8 @@
     "commit": "7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1"
   },
   "roaring-mojo": {
-    "version": "0.1.3",
-    "commit": "a90a7bd30cf1c21403a29059282072e93fbeeee2"
+    "version": "0.2.5",
+    "commit": "f12b8a370a769d0698240e8d88809d92c14e06f4"
   },
   "thrift-mojo": {
     "version": "0.1.3",

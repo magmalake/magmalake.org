@@ -5,7 +5,7 @@
  * single column on a phone, and a new tin appears by adding it to the data.
  * It is also the list of tins: every box links to that tin's page.
  */
-import { tins, TIERS, BESIDE, TIER_LABEL, statusOf, STATUS_LABEL, pageOf } from "../data/tins";
+import { tins, TIERS, BESIDE, TIER_LABEL, statusOf, latestOf, STATUS_LABEL, pageOf } from "../data/tins";
 
 const band = (tier: (typeof TIERS)[number]) => ({
   tier,
@@ -38,7 +38,7 @@ const beside = BESIDE.map(band);
                   <span class="box__name">
                     {t.name}
                     <span class="box__status">
-                      {status === "shelf" ? t.version : STATUS_LABEL[status]}
+                      {status === "shelf" || status === "forge" ? latestOf(t) : STATUS_LABEL[status]}
                     </span>
                   </span>
                   <span class="box__sub">{t.short}</span>
@@ -74,11 +74,11 @@ const beside = BESIDE.map(band);
 
   <figcaption>
     Each box is a tin with its own page, its own tests and its own release cadence, and
-    each layer uses only the ones below it; the number beside its name is the version on
-    mojoshelf. Outside the diagram there is only libbrotlienc, libcurl, libpq,
-    SQLite, the Restate Rust SDK and the system pthreads, plus OpenSSL and simdjson under
+    each layer uses only the ones below it; the number beside its name is its newest
+    version, on Mojo Forge or mojoshelf. Outside the diagram there is only libbrotlienc, OpenSSL, libpq,
+    SQLite, the Restate Rust SDK and the system C library, plus simdjson under
     the republished packages. A box marked <em>from source</em>
-    works today but isn't on mojoshelf yet. Beside the stack are a second Iceberg
+    works today but isn't published yet. Beside the stack are a second Iceberg
     implementation kept only to check the native one, and three upstream libraries
     republished so the tins can depend on them.
   </figcaption>

@@ -5,15 +5,12 @@ import CodeTabs from "../components/CodeTabs.astro";
 import CodeBlock from "../components/CodeBlock.astro";
 import StackDiagram from "../components/StackDiagram.astro";
 import { LIBS } from "../data/gharchive";
-import { MOJOSHELF_INSTALL } from "../data/install";
+import { forgeAddOf, tinByPkg, MOJOSHELF_INSTALL } from "../data/install";
 
 const description =
-  "Native Mojo data libraries, published as tins on mojoshelf: Parquet, Iceberg, Arrow, Avro, Thrift, the compression codecs, object storage, and Postgres and SQLite clients, with no Python or JVM in the path. Measured against pyarrow, including where they lose. The companion of morca.dev.";
+  "Native Mojo data libraries, published on Mojo Forge: Parquet, Iceberg, Arrow, Avro, Thrift, the compression codecs, object storage, and Postgres and SQLite clients, with no Python or JVM in the path. Measured against pyarrow, including where they lose. The companion of morca.dev.";
 
-const install = `pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\\[workspace\\]/[workspace]\\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
-pixi shelf add parquet-full-mojo    # Parquet with every codec`;
+const install = forgeAddOf(tinByPkg("parquet-mojo")!.forge!).join("\n");
 ---
 
 <Base title="Data libraries in Mojo" description={description} bare={false}>
@@ -35,7 +32,7 @@ pixi shelf add parquet-full-mojo    # Parquet with every codec`;
             <a href="/s/threads">threads</a>, and a packaged build of upstream's
             <a href="/s/flare_mlake">flare</a> for networking and HTTP.
             Snappy, deflate, zstd, lz4 and the hashes are Mojo too, and so is Brotli
-            decompression; libbrotlienc and libcurl are linked.
+            decompression; libbrotlienc and OpenSSL are loaded when needed.
           </p>
         </div>
 
@@ -56,17 +53,19 @@ pixi shelf add parquet-full-mojo    # Parquet with every codec`;
           <p>
             Each of magmalake's own tins has a correctness oracle, an outside implementation it
             has to agree with in CI, and its page says which. They are Apache-2.0 and tested on
-            stable Mojo 1.2.0 and the current nightly, on macOS and Linux.
+            Mojo 1.3.0, on macOS and Linux.
           </p>
         </div>
 
         <div class="home-point">
-          <h2 class="home-point__title">Installed from mojoshelf</h2>
+          <h2 class="home-point__title">Installed from Mojo Forge</h2>
           <p>
-            Each tin is a pixi package on <a href="https://mojoshelf.org" rel="noopener">mojoshelf</a>,
-            added with one command that brings its dependencies with it. Take only the ones you
-            need. <a href={MOJOSHELF_INSTALL} rel="noopener">mojoshelf's guide</a> installs the
-            <code>shelf</code> command.
+            Most tins are prebuilt packages on
+            <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, the package
+            channel for Mojo, so pixi installs them with nothing to compile. Take only the ones
+            you need. The others are on
+            <a href={MOJOSHELF_INSTALL} rel="noopener">mojoshelf</a>; each tin's page has its
+            command. This is Parquet:
           </p>
           <CodeBlock code={install} label="shell" />
         </div>

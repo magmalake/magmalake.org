@@ -1,5 +1,5 @@
 ---
-checked: 0.2.6
+checked: 0.2.7
 ---
 
 ## What it's for
@@ -17,7 +17,7 @@ pixi add "mojo-compiler==1.3.0"
 pixi shelf add memory-region-mojo   # no shelf dependencies
 ```
 
-It calls POSIX `open`, `ftruncate`, `mmap` and `munmap` directly, so there is no shim to build. It runs on macOS and Linux.
+It calls POSIX `open`, `ftruncate`, `mmap` and `munmap` through [libc](/s/libc), so there is no shim to build. It runs on macOS and Linux.
 
 ## Quick start
 
