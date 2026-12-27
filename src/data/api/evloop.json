@@ -1,7 +1,7 @@
 {
  "tin": "evloop",
- "version": "0.2.0",
- "rev": "e2bf92ae1c3034635543c1dc7c940f6268992bc0",
+ "version": "0.2.1",
+ "rev": "0d42ec6e4e5da67f4e0e96eb18d0ebeee3401430",
  "package": "evloop",
  "path": "src/evloop",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -1450,7 +1450,7 @@
   {
    "path": "evloop.http.call",
    "summary": "The HTTP/1.1 client: `HttpCall`, a future per request, over a keep-alive `HttpPool`.",
-   "description": "```mojo\nfrom evloop import block_on, join_all\nfrom evloop.http import HttpCall, HttpPool, HttpRequest\n\nvar pool = HttpPool()\nvar one = block_on(HttpCall(pool, HttpRequest.get(\"https://example.com/\")))\nvar calls = List[HttpCall]()\nfor url in urls:\n    calls.append(HttpCall(pool, HttpRequest.get(url)))\nvar many = join_all(calls^)  # concurrently, one connection each\n```\n\nOne request per connection at a time (no pipelining); concurrent calls to one\nhost open more connections, and finished ones go back to the pool for the\nnext call, across `block_on` calls too. Redirects are not followed and\nnothing is decompressed: the response is what the server sent. Bound a call\nwith `Timeout[HttpCall]`; a call dropped half-way closes its connection\ninstead of pooling it.\n\nA pooled connection can die while idle (servers close them after a few\nseconds). The pool drops idle connections past `idle_timeout_ms` and ones a\nprobe read finds closed; if a reused connection still fails before any byte\nof the response arrives, an idempotent request is sent once more on a fresh\nconnection.\n\nA server may answer before it has read the whole request (a 403 to a large\nupload) and close: when writing fails, the answer that came is the result, and\nthe write's error is raised only if there is none.",
+   "description": "```mojo\nfrom evloop import block_on, join_all\nfrom evloop.http import HttpCall, HttpPool, HttpRequest\n\nvar pool = HttpPool()\nvar one = block_on(HttpCall(pool, HttpRequest.get(\"https://example.com/\")))\nvar calls = List[HttpCall]()\nfor url in urls:\n    calls.append(HttpCall(pool, HttpRequest.get(url)))\nvar many = join_all(calls^)  # concurrently, one connection each\n```\n\nOne request per connection at a time (no pipelining); concurrent calls to one\nhost open more connections, and finished ones go back to the pool for the\nnext call, across `block_on` calls too. Redirects are not followed and\nnothing is decompressed: the response is what the server sent. Bound a call\nwith `Timeout[HttpCall]`; a call dropped half-way closes its connection\ninstead of pooling it.\n\nA pooled connection can die while idle (servers close them after a few\nseconds). The pool drops idle connections past `idle_timeout_ms` and ones a\nprobe read finds closed; if a reused connection still fails before any byte\nof the response arrives, an idempotent request is sent once more on a fresh\nconnection.\n\nA forked child drops the connections its parent pooled and opens its own: on a\nshared one, the two would read each other's responses.\n\nA server may answer before it has read the whole request (a 403 to a large\nupload) and close: when writing fails, the answer that came is the result, and\nthe write's error is raised only if there is none.",
    "structs": [
     {
      "name": "HttpPool",
@@ -1605,6 +1605,15 @@
        "overloads": [
         {
          "signature": "def is_tls(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "inherited",
+       "overloads": [
+        {
+         "signature": "def inherited(self) -> Bool",
+         "summary": "Whether another process opened it, before a `fork`. That process still uses it, so all this one may do is drop it: that closes its own descriptor and sends nothing."
         }
        ]
       },

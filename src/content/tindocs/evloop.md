@@ -1,5 +1,5 @@
 ---
-checked: 0.2.0
+checked: 0.2.1
 ---
 
 ## What it's for
@@ -64,12 +64,9 @@ trait Future(Deinitable, Movable):
 
 [AGENTS.md](https://github.com/magmalake/evloop.mojo/blob/main/AGENTS.md) in the repository is the guide to writing futures of your own.
 
-## On main, not released yet
-
-- **A forked process opens its own connections.** In 0.2.0, a child that uses an `HttpPool` its parent had used shares the parent's sockets, and the two can read each other's responses. Until the next release, make a new `HttpPool` after a fork. objectstore 0.8.1 and later handle this themselves.
-
 ## Limits
 
+- After a fork, the child opens its own `HttpPool` connections, but a request that was in progress still shares its socket with the parent: finish it in only one of the two. Before 0.2.1 the child used the parent's pooled connections too.
 - The HTTP client has no redirects, decompression, pipelining or HTTP/2.
 - A program that declares `send`, `recv`, `connect`, `poll` or other C functions evloop calls has to use [libc](/s/libc) for them.
 - If the task `block_on` waits for can never be woken, it raises instead of hanging.
