@@ -64,6 +64,10 @@ trait Future(Deinitable, Movable):
 
 [AGENTS.md](https://github.com/magmalake/evloop.mojo/blob/main/AGENTS.md) in the repository is the guide to writing futures of your own.
 
+## On main, not released yet
+
+- **A forked process opens its own connections.** In 0.2.0, a child that uses an `HttpPool` its parent had used shares the parent's sockets, and the two can read each other's responses. Until the next release, make a new `HttpPool` after a fork. objectstore 0.8.1 and later handle this themselves.
+
 ## Limits
 
 - The HTTP client has no redirects, decompression, pipelining or HTTP/2.
