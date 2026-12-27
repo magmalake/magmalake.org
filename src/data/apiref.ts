@@ -163,4 +163,4 @@ export function moduleMarkdown(m: Module): string {
 
 /** Where a reference came from, in a sentence. */
 export const provenance = (api: Api): string =>
-  `${api.version ? `${api.tin} ${api.version}, as published on mojoshelf` : `${api.tin}, not published yet`} (commit ${api.rev.slice(0, 12)}), by \`mojo doc\` from ${api.mojo.replace(/ \(.*\)$/, "")}`;
+  `${api.version ? `${api.tin} ${api.version}, as published` : `${api.tin}, not published yet`} (commit ${api.rev.slice(0, 12)}), by \`mojo doc\` from ${api.mojo.replace(/ \(.*\)$/, "")}`;

@@ -1,17 +1,17 @@
 {
  "tin": "threads",
- "version": "0.7.6",
- "rev": "d75b7b6b69eea084b1b86239c704f93cc6d13a13",
+ "version": "0.8.0",
+ "rev": "e74bff7fef4929770a0bcc59cb781c7fe65f64aa",
  "package": "threads",
  "path": "src/threads",
  "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "Minimal pthreads for Mojo — the `threads` package of threads.mojo.",
- "description": "Spawn and join OS threads, share state through atomics and a mutex, and fan a\nloop out over cores with `parallel_for`. No dependencies beyond the Mojo\nstandard library and the pthread symbols every libc already exports.\n\n```mojo\nfrom threads import parallel_for, num_cpus, AtomicCounter\n```\n\nStart with `threads.parallel` for the `parallel_for` contract, `threads.pool`\nfor long-lived workers that run until stopped, `threads.thread` for the thread\nand send-contract rules, and `threads.atomic` for why this tin does not simply\nre-export `std.atomic`.",
+ "description": "Spawn and join OS threads, share state through atomics and a mutex, and fan a\nloop out over cores with `parallel_for`. Depends only on `libc` and the Mojo\nstandard library and the pthread symbols every libc already exports.\n\n```mojo\nfrom threads import parallel_for, num_cpus, AtomicCounter\n```\n\nStart with `threads.parallel` for the `parallel_for` contract, `threads.pool`\nfor long-lived workers that run until stopped, `threads.thread` for the thread\nand send-contract rules, and `threads.atomic` for why this tin does not simply\nre-export `std.atomic`.",
  "modules": [
   {
    "path": "threads",
    "summary": "Minimal pthreads for Mojo — the `threads` package of threads.mojo.",
-   "description": "Spawn and join OS threads, share state through atomics and a mutex, and fan a\nloop out over cores with `parallel_for`. No dependencies beyond the Mojo\nstandard library and the pthread symbols every libc already exports.\n\n```mojo\nfrom threads import parallel_for, num_cpus, AtomicCounter\n```\n\nStart with `threads.parallel` for the `parallel_for` contract, `threads.pool`\nfor long-lived workers that run until stopped, `threads.thread` for the thread\nand send-contract rules, and `threads.atomic` for why this tin does not simply\nre-export `std.atomic`."
+   "description": "Spawn and join OS threads, share state through atomics and a mutex, and fan a\nloop out over cores with `parallel_for`. Depends only on `libc` and the Mojo\nstandard library and the pthread symbols every libc already exports.\n\n```mojo\nfrom threads import parallel_for, num_cpus, AtomicCounter\n```\n\nStart with `threads.parallel` for the `parallel_for` contract, `threads.pool`\nfor long-lived workers that run until stopped, `threads.thread` for the thread\nand send-contract rules, and `threads.atomic` for why this tin does not simply\nre-export `std.atomic`."
   },
   {
    "path": "threads.atomic",
@@ -374,7 +374,7 @@
   {
    "path": "threads.ffi",
    "summary": "Shared FFI vocabulary: the opaque pointer type every `threads` entry point speaks, and the C NULL convention.",
-   "description": "`pthread_create` hands the start routine a `void *`, so every callable that\ncrosses a thread boundary in this library has the shape\n\n```mojo\ndef (Pointer[UInt8, MutUnsafeUntrackedOrigin]) thin -> Pointer[UInt8, MutUnsafeUntrackedOrigin]\n```\n\n`OpaquePtr` is that pointer type. It is deliberately a byte pointer rather than\na `void`-like: Mojo has no `void`, and a byte pointer is what you want anyway\nwhen the context is a hand-laid-out block of cells.\n\nNULL is passed as a plain `Int` `0` in every `external_call` that needs it, not\nas a pointer. `Pointer` is non-nullable on both Mojo 1.0.0 and current\nnightly (`constraint failed: Pointer is non-nullable`), so a null pointer value\ncannot be constructed at all. An `Int` argument occupies the same register as a\npointer under both the SysV and AAPCS64 C ABIs, so the call is identical.",
+   "description": "`pthread_create` hands the start routine a `void *`, so every callable that\ncrosses a thread boundary in this library has the shape\n\n```mojo\ndef (Pointer[UInt8, MutUnsafeUntrackedOrigin]) thin -> Pointer[UInt8, MutUnsafeUntrackedOrigin]\n```\n\n`OpaquePtr` is that pointer type. It is deliberately a byte pointer rather than\na `void`-like: Mojo has no `void`, and a byte pointer is what you want anyway\nwhen the context is a hand-laid-out block of cells.\n\nThe C functions themselves are declared in the `libc` package, which the other\nmagmalake libraries use too: Mojo builds a program only if every declaration of\na C function in it is the same.",
    "aliases": [
     {
      "name": "OpaquePtr",
@@ -389,7 +389,7 @@
     {
      "name": "NULL",
      "value": "Int(0)",
-     "summary": "C `NULL`, passed as an integer. See the module docstring for why."
+     "summary": "C `NULL` as an address, for callers with a C function that takes one as an `Int`. Nothing here uses it."
     }
    ],
    "functions": [
@@ -1315,7 +1315,7 @@
   {
    "path": "threads.thread",
    "summary": "OS threads: `ThreadHandle`, `num_cpus`, `current_thread_id`, CPU pinning.",
-   "description": "A thin, honest wrapper over `pthread_create` / `pthread_join`. There is no\nthread pool here and no runtime — one `ThreadHandle` is one kernel thread, and\nyou are responsible for joining it.\n\n## The send contract\n\n`pthread_create` takes a C function pointer and a single `void *`. That is the\nentire channel, and this library does not pretend otherwise:\n\n- the start routine must be a **thin** (non-capturing) function\n  `def(OpaquePtr) thin -> OpaquePtr`;\n- everything the thread needs travels through the `OpaquePtr` argument;\n- the caller guarantees that whatever the pointer addresses **outlives the\n  join**.\n\nThat last point is not a style preference. Mojo destroys a value at its last\n*use*, not at the end of the enclosing scope, so a context that the main thread\nstops mentioning after `spawn` can be freed while the worker is still reading\nit. Keep the context alive across the join — mention it after `join()`, or heap\nallocate it and free it after `join()`. `threads.parallel.parallel_for` does the\nlatter, and `tests/test_threads.mojo` has a test that fails loudly if the\nordering is ever broken.\n\n## Stack size\n\nEvery thread gets at least `MIN_STACK_BYTES` (8 MB) of stack. The macOS default\nis 512 KB, which unoptimized (`-O0`) Mojo code can overflow: each inlined call\nhas stack slots of its own there. A larger platform default is kept.\n\n## Platforms\n\npthread symbols are resolved with plain `external_call`, no `dlopen`. On macOS\npthread lives in `libSystem`, which is always linked; on Linux with glibc 2.34\nor newer `libpthread` is folded into `libc`. Both are in the default dynamic\nlink namespace, so the symbols resolve without any link flag. This is verified\non `ubuntu-latest` and `macos-latest` in CI.",
+   "description": "A thin, honest wrapper over `pthread_create` / `pthread_join`. There is no\nthread pool here and no runtime — one `ThreadHandle` is one kernel thread, and\nyou are responsible for joining it.\n\n## The send contract\n\n`pthread_create` takes a C function pointer and a single `void *`. That is the\nentire channel, and this library does not pretend otherwise:\n\n- the start routine must be a **thin** (non-capturing) function\n  `def(OpaquePtr) thin -> OpaquePtr`;\n- everything the thread needs travels through the `OpaquePtr` argument;\n- the caller guarantees that whatever the pointer addresses **outlives the\n  join**.\n\nThat last point is not a style preference. Mojo destroys a value at its last\n*use*, not at the end of the enclosing scope, so a context that the main thread\nstops mentioning after `spawn` can be freed while the worker is still reading\nit. Keep the context alive across the join — mention it after `join()`, or heap\nallocate it and free it after `join()`. `threads.parallel.parallel_for` does the\nlatter, and `tests/test_threads.mojo` has a test that fails loudly if the\nordering is ever broken.\n\n## Stack size\n\nEvery thread gets at least `MIN_STACK_BYTES` (8 MB) of stack. The macOS default\nis 512 KB, which unoptimized (`-O0`) Mojo code can overflow: each inlined call\nhas stack slots of its own there. A larger platform default is kept.\n\n## Platforms\n\npthread symbols are declared in the `libc` package and linked, no `dlopen`. On\nmacOS pthread lives in `libSystem`, which is always linked; on Linux with glibc\n2.34 or newer `libpthread` is folded into `libc`. Both are in the default\ndynamic link namespace, so the symbols resolve without any link flag. This is\nverified on `ubuntu-latest` and `macos-latest` in CI.",
    "aliases": [
     {
      "name": "StartFn",

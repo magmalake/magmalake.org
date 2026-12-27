@@ -1,5 +1,5 @@
 ---
-checked: 0.3.0
+checked: 0.3.1
 ---
 
 ## What it's for
@@ -17,7 +17,7 @@ pixi add "mojo-compiler==1.3.0"
 pixi shelf add brotli-mojo     # 0.2.6, the binding to libbrotli
 ```
 
-This page describes 0.3.0, which is on Mojo Forge and brings libbrotlienc from conda-forge. mojoshelf still has 0.2.6, which binds libbrotli in both directions through a C shim that pixi builds, and also has `decoder_version`, removed in 0.3.0. You need no link flags with either.
+This page describes 0.3.1, which is on Mojo Forge and brings libbrotlienc from conda-forge. mojoshelf still has 0.2.6, which binds libbrotli in both directions through a C shim that pixi builds, and also has `decoder_version`, removed in 0.3.0. You need no link flags with either.
 
 ## Quick start
 

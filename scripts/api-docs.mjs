@@ -23,14 +23,15 @@ const TOOL = join(SITE, "scripts", "api-docs");
 const CACHE = join(SITE, ".cache", "api-docs");
 const OUT = join(SITE, "src", "data", "api");
 
-const { tins, slugOf, statusOf } = await import(join(SITE, "src", "data", "tins.ts"));
+const { tins, slugOf, statusOf, latestOf } = await import(join(SITE, "src", "data", "tins.ts"));
 
 const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 1 << 28, ...opts });
 
-/** The commit mojoshelf published `t.version` from, or its newest version when
+/** The tag of a tin on Mojo Forge. Otherwise the commit mojoshelf published `t.version` from, or its newest version when
  * `newest` is set; the default branch's head for a tin that isn't published yet. */
 function revOf(t, newest = false) {
+  if (t.forge) return `v${t.forge.version}`;
   if (statusOf(t) === "shelf") {
     const info = run("pixi", ["shelf", "info", t.pkg]);
     const line = info.split("\n").find((l) => (newest ? /^\d\S* \([0-9a-f]+\) published/.test(l.trim()) : l.trim().startsWith(`${t.version} (`)));
@@ -48,7 +49,7 @@ function fetchSource(t, rev) {
     mkdirSync(dirname(bare), { recursive: true });
     run("git", ["clone", "-q", "--bare", "--filter=blob:none", t.repo, bare]);
   } else {
-    run("git", ["--git-dir", bare, "fetch", "-q", "origin", "+refs/heads/*:refs/heads/*"]);
+    run("git", ["--git-dir", bare, "fetch", "-q", "origin", "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"]);
   }
   const sha = run("git", ["--git-dir", bare, "rev-parse", `${rev}^{commit}`]).trim();
   const dest = join(CACHE, "src", slugOf(t));
@@ -84,7 +85,7 @@ const EXTRA = {
 };
 
 /** Tins with no page on this site that others import. */
-const UNLISTED = [{ name: "evloop", pkg: "evloop-mojo", repo: "https://github.com/magmalake/evloop.mojo" }];
+const UNLISTED = [];
 
 const SKIP = new Set(["tests", "test", "bench", "benches", "benchmarks", "examples", "fuzz", "scripts", "tools", "docs", "shelf", ".pixi", "build"]);
 
@@ -247,7 +248,7 @@ for (const t of selected) {
   const name = pkg.split("/").pop();
   const api = {
     tin: t.name,
-    version: statusOf(t) === "shelf" ? t.version : null,
+    version: statusOf(t) === "source" ? null : latestOf(t),
     rev: sha,
     package: name,
     path: pkg,

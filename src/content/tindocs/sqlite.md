@@ -2,6 +2,15 @@
 checked: 0.4.6
 ---
 
+**Deprecated.** Use [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite), which this was forked from. It no longer needs other git repositories, which was the reason for the fork, and it has more: BLOBs, savepoints, a statement cache, online backup and an ORM. This tin's examples and unit tests run on it unchanged. It is on Mojo Forge:
+
+```sh
+pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app
+pixi add "mojo-compiler==1.3.0" "https://forge.mojolang.org::sqlite"
+```
+
+The rest of this page describes the fork.
+
 ## What it's for
 
 sqlite is an embedded SQL database for Mojo: a `Database`, prepared `Statement`s, `Row` snapshots and a `Transaction` guard over libsqlite3. It's the store behind the SQL catalog in [iceberg](/s/iceberg), the one PyIceberg calls `SqlCatalog`, and the way most local Iceberg setups start. [Morca](https://morca.dev) and [Dista](https://morca.dev/dista/) depend on it too. It's a fork of ehsanmok/sqlite with the ORM removed, so it depends on nothing but conda-forge's `libsqlite`.

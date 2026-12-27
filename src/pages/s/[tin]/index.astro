@@ -13,6 +13,7 @@ import {
   TIER_LABEL,
   STATUS_LABEL,
   statusOf,
+  latestOf,
   slugOf,
   pageOf,
   readmeOf,
@@ -21,7 +22,7 @@ import {
 } from "../../../data/tins";
 import { pagedTins } from "../../../data/tinpages";
 import { upstreamFor } from "../../../data/upstream";
-import { installTabs, MOJOSHELF_INSTALL } from "../../../data/install";
+import { installTabs, forgeAddOf, forgeNote, MOJOSHELF_INSTALL } from "../../../data/install";
 
 export function getStaticPaths() {
   return pagedTins().map((t) => ({ params: { tin: slugOf(t) }, props: { tin: t } }));
@@ -53,6 +54,11 @@ const description = `${tin.name}, a magmalake tin: ${first}.`;
           {
             status === "shelf" ? (
               <CodeTabs tabs={installTabs("install", installOf(tin))} label="Install" copy />
+            ) : status === "forge" && tin.forge ? (
+              <>
+                <CodeBlock code={forgeAddOf(tin.forge).join("\n")} label="shell" />
+                <p class="tp__plain" set:html={forgeNote(tin.forge)} />
+              </>
             ) : (
               <>
                 <p class="tp__plain">
@@ -67,8 +73,9 @@ const description = `${tin.name}, a magmalake tin: ${first}.`;
         <div class="tp__fact">
           <span class="tp__label">Version</span>
           <p class="tp__plain">
-            <code>{tin.version}</code>
-            {status === "shelf" ? " on mojoshelf" : `, ${STATUS_LABEL[status]}`}
+            <code>{latestOf(tin)}</code>
+            {tin.forge ? " on Mojo Forge" : status === "shelf" ? " on mojoshelf" : `, ${STATUS_LABEL[status]}`}
+            {status === "shelf" && tin.forge && tin.forge.version !== tin.version && <>, <code>{tin.version}</code> on mojoshelf</>}
           </p>
         </div>
         <div class="tp__fact">

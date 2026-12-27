@@ -1,5 +1,5 @@
 ---
-checked: 0.17.2
+checked: 0.18.2
 ---
 
 ## What it's for
@@ -14,10 +14,10 @@ A new project needs Modular's channel, pixi's build preview and the compiler bef
 pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
 sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
 pixi add "mojo-compiler==1.3.0"
-pixi shelf add iceberg-mojo    # brings avro, parquet-full, objectstore, sqlite, postgres, roaring, threads and the codec tins
+pixi shelf add iceberg-mojo    # 0.17.2, and the fifteen tins under it
 ```
 
-It sits at the top of the stack, so it pulls in fifteen tins. The FFI ones (zstd, lz4, brotli, objectstore, sqlite, postgres) install their C libraries into the environment, and a binary built there finds them without `CONDA_PREFIX`.
+This page describes 0.18.2, which is on Mojo Forge; mojoshelf still has 0.17.2. It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
 
 ## Quick start
 
@@ -140,6 +140,13 @@ It also fixes these, which matter if you are on 0.16.0 or earlier:
 - `SqlCatalog.drop_namespace` deleted the properties of a namespace that has child namespaces and reported success, though the namespace still existed. It now refuses, as Java and PyIceberg do.
 - Corrupted gzipped metadata was parsed anyway. The file's checksum and length are now checked, and a bad file raises.
 - Integers too large for 64 bits wrapped to another number, in table metadata and in filters: `["=", "id", 18446744073709551617]` matched `id` 1. They now raise.
+
+## New in 0.18
+
+- **No libcurl.** Requests go through [evloop](/s/evloop) and OpenSSL, so there is no C to build. HTTP proxies (`https_proxy` and the like) no longer have any effect.
+- **It depends on [parquet](/s/parquet) alone** for every codec, not on parquet-full.
+- **Fixed in 0.18.1:** a process forked after a request no longer shares its parent's connections, which could mix up their responses.
+- **C functions are declared in [libc](/s/libc)** from 0.18.2. If your program declares the same ones itself, such as `send` or `open`, use `libc` for them too: Mojo accepts one signature per C function in a program.
 
 ## Errors and limits
 

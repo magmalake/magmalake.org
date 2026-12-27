@@ -47,11 +47,17 @@ export function plainAddOf(t: Tin): string {
 /** A new project with the tin from Mojo Forge. conda-forge comes first: with
  * Forge ahead of it, a Forge package hides conda-forge's of the same name.
  * The tin is tied to Forge for the same reason: plain `pixi add snappy` would
- * install conda-forge's C++ library. So are its dependencies in `f.with`. */
-export const forgeAddOf = (f: NonNullable<Tin["forge"]>): string[] => [
-  "pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app",
-  `pixi add "mojo-compiler==${f.mojo}" ${[f.pkg, ...(f.with ?? [])].map((p) => `"https://forge.mojolang.org::${p}"`).join(" ")}`,
-];
+ * install conda-forge's C++ library. So are the packages in `with`. */
+export function forgeAddOf(f: NonNullable<Tin["forge"]>): string[] {
+  const names = [f.pkg, ...(f.with ?? [])].map((n) => `"https://forge.mojolang.org::${n}"`);
+  const add = `pixi add "mojo-compiler==${f.mojo}"`;
+  return [
+    "pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app",
+    ...(names.length === 1
+      ? [`${add} ${names[0]}`]
+      : [`${add} \\`, ...names.map((n, i) => `    ${n}${i < names.length - 1 ? " \\" : ""}`)]),
+  ];
+}
 
 export const tinByPkg = (pkg: string): Tin | undefined => tins.find((t) => t.pkg === pkg);
 
@@ -60,8 +66,14 @@ export type Tab = { id: string; label: string; code: string; note?: string; href
 const SHELF_NOTE = `<code>pixi shelf</code> comes with mojoshelf: <a href="${MOJOSHELF_INSTALL}" rel="noopener">install it first</a>.`;
 const PLAIN_NOTE = `No mojoshelf needed. If pixi reports duplicate records, the mojoshelf tab picks revisions that agree.`;
 
-const forgeNote = (f: NonNullable<Tin["forge"]>): string =>
-  `Prebuilt ${f.version} from <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, for macOS (Apple silicon) and Linux (x86-64). It needs exactly Mojo ${f.mojo}. Don't combine it with mojoshelf tins that bring this one themselves: both would install the same file.`;
+const clashNote = (names: string[]): string =>
+  ` Name all of them: conda-forge has other packages called ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, and pixi would look for them there (<a href="https://github.com/conda/rattler/issues/3458" rel="noopener">rattler#3458</a>).`;
+
+export const forgeNote = (f: NonNullable<Tin["forge"]>): string =>
+  f.source
+    ? `${f.version} from <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, as Mojo source: any Mojo from ${f.mojo} up will do.`
+    :
+  `Prebuilt ${f.version} from <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, for macOS (Apple silicon) and Linux (x86-64). It needs exactly Mojo ${f.mojo}.${f.with ? clashNote(f.with) : ""} Don't combine it with mojoshelf tins that bring this one themselves: both would install the same file.`;
 
 /**
  * The install tabs for a block of shell holding `pixi shelf add <pkg>`.
@@ -84,7 +96,7 @@ export function installTabs(id: string, shelf: string): Tab[] {
     : [];
   return [
     ...forge,
-    { id: `${id}-shelf`, label: "mojoshelf", code: shelf, note: SHELF_NOTE },
+    { id: `${id}-shelf`, label: "mojoshelf", code: shelf, note: (t.forge && t.forge.version !== t.version ? `mojoshelf has ${t.version}; newer versions are only on Mojo Forge. ` : "") + SHELF_NOTE },
     { id: `${id}-pixi`, label: "plain pixi", code: plain.join("\n"), note: PLAIN_NOTE },
   ];
 }

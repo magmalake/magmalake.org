@@ -1,7 +1,7 @@
 {
  "tin": "iceberg",
- "version": "0.17.2",
- "rev": "311b52d4610c6b4bac99e94347a5aecb41f0f8d7",
+ "version": "0.18.2",
+ "rev": "7920f7cfb37543834035694746c67a229b3102e2",
  "package": "iceberg",
  "path": "src/iceberg",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -6331,7 +6331,7 @@
        "name": "might_match",
        "overloads": [
         {
-         "signature": "def might_match(self, e: Expr, reader: ParquetReader[AllCodecs]) -> Bool",
+         "signature": "def might_match(self, e: Expr, reader: ParquetReader) -> Bool",
          "summary": "Whether the row group has to be read, once `ranges` are in the reader's buffer. A probe that fails for any reason settles nothing."
         }
        ]
@@ -6373,7 +6373,7 @@
      "name": "predicates_for",
      "overloads": [
       {
-       "signature": "def predicates_for(e: Expr, i: Int, reader: ParquetReader[AllCodecs]) -> List[Predicate]",
+       "signature": "def predicates_for(e: Expr, i: Int, reader: ParquetReader) -> List[Predicate]",
        "summary": "The conjunction of simple comparisons the Parquet reader can prune on.",
        "description": "Only the top-level `AND` chain contributes: a disjunction proves nothing\nabout a page. `!=` and `not-in` are excluded for the same reason the\nmetrics evaluator excludes them — a bound is not a value that occurs."
       }
@@ -6393,7 +6393,7 @@
      "name": "plan_probes",
      "overloads": [
       {
-       "signature": "def plan_probes(e: Expr, reader: ParquetReader[AllCodecs], groups: List[Int], have_from: Int) -> ProbePlan",
+       "signature": "def plan_probes(e: Expr, reader: ParquetReader, groups: List[Int], have_from: Int) -> ProbePlan",
        "summary": "Settles what statistics can of `e`'s `=` and `in` predicates for each of `groups`, and names the bloom filters and dictionaries for the rest.",
        "description": "`have_from` is the file offset from which the caller already holds the\nbytes: a probe there is free. Any other must cost at most half of what\nreading the row group would, or it is left out."
       }
@@ -6403,7 +6403,7 @@
      "name": "group_bytes",
      "overloads": [
       {
-       "signature": "def group_bytes(reader: ParquetReader[AllCodecs], open: List[GroupProbes]) -> Int",
+       "signature": "def group_bytes(reader: ParquetReader, open: List[GroupProbes]) -> Int",
        "summary": "What dropping every one of `open`'s row groups would save."
       }
      ]
@@ -7303,7 +7303,7 @@
       },
       {
        "name": "reader",
-       "type": "ParquetReader[AllCodecs]"
+       "type": "ParquetReader"
       },
       {
        "name": "buffer",
@@ -7372,7 +7372,7 @@
        "name": "__init__",
        "overloads": [
         {
-         "signature": "def __init__(out self, var data_file: DataFile, var reader: ParquetReader[AllCodecs], var buffer: SparseFile, sparse: Bool, var residual: Expr, trivial: Bool, var equality: List[_EqualityDeletes], var read_ids: List[Int], n_projected: Int, var plans: List[_ColumnPlan], var file_fields: List[Int], var leaves: List[_LeafPlan], var groups: List[Int], var deleted: List[Bool])"
+         "signature": "def __init__(out self, var data_file: DataFile, var reader: ParquetReader, var buffer: SparseFile, sparse: Bool, var residual: Expr, trivial: Bool, var equality: List[_EqualityDeletes], var read_ids: List[Int], n_projected: Int, var plans: List[_ColumnPlan], var file_fields: List[Int], var leaves: List[_LeafPlan], var groups: List[Int], var deleted: List[Bool])"
         }
        ]
       },
@@ -13504,7 +13504,7 @@
   {
    "path": "iceberg.catalog.rest",
    "summary": "Iceberg REST catalog — URLs, headers, responses, and the socket.",
-   "description": "The socket is objectstore.mojo's `HttpClient`, a libcurl-backed client behind a\nfixed-arity C shim. It exists because no Mojo HTTP package resolves from conda\non either of this repo's environments (floki, flare, lightbug-http and\nfire-http were all tried; all reported \"no candidates were found\"), and an\nIceberg REST catalog is HTTPS or nothing.\n\nThree layers, separable and separately tested:\n\n* `RestCatalogConfig` builds the URLs and headers for `GET /v1/config`,\n  `loadTable`, `listNamespaces` and `listTables`, including the `prefix` a\n  config response can prepend to every subsequent path, bearer authorization,\n  and the `X-Iceberg-Access-Delegation: vended-credentials` header.\n* `LoadTableResult` parses a `loadTable` response body — the inline\n  `metadata`, its `metadata-location`, per-table `config`, and\n  `storage-credentials` — into a real `TableMetadata`.\n* `RestCatalog` puts a client behind them, maps HTTP status codes onto Iceberg\n  error types, and hands back a `Table` whose `FileIO` is already configured\n  with whatever the catalog vended.",
+   "description": "The socket is objectstore.mojo's `HttpClient`: evloop's HTTP/1.1 client, with\nTLS through OpenSSL.\n\nThree layers, separable and separately tested:\n\n* `RestCatalogConfig` builds the URLs and headers for `GET /v1/config`,\n  `loadTable`, `listNamespaces` and `listTables`, including the `prefix` a\n  config response can prepend to every subsequent path, bearer authorization,\n  and the `X-Iceberg-Access-Delegation: vended-credentials` header.\n* `LoadTableResult` parses a `loadTable` response body — the inline\n  `metadata`, its `metadata-location`, per-table `config`, and\n  `storage-credentials` — into a real `TableMetadata`.\n* `RestCatalog` puts a client behind them, maps HTTP status codes onto Iceberg\n  error types, and hands back a `Table` whose `FileIO` is already configured\n  with whatever the catalog vended.",
    "aliases": [
     {
      "name": "ACCESS_DELEGATION_HEADER",

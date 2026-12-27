@@ -8,9 +8,10 @@ export type Tier =
   | "oracle"
   | "republished";
 
-/** shelf: published on mojoshelf. source: built from its repository. planned:
+/** shelf: published on mojoshelf, and on Mojo Forge too when it has `forge`.
+ * forge: only on Mojo Forge. source: built from its repository. planned:
  * designed, not built yet. */
-export type Status = "shelf" | "source" | "planned";
+export type Status = "shelf" | "forge" | "source" | "planned";
 
 export interface Tin {
   /** Short display name, as it appears in the stack diagram. */
@@ -28,8 +29,9 @@ export interface Tin {
   /** Its prebuilt conda package on Mojo Forge (forge.mojolang.org), once
    * published there: the package's name, its version and the Mojo release that
    * version needs. `with` names the Forge packages it depends on that
-   * conda-forge has under the same name: they must be tied to Forge too. */
-  forge?: { pkg: string; version: string; mojo: string; with?: string[] };
+   * conda-forge has under the same name: they must be tied to Forge too.
+   * `source`: it ships as Mojo source, so any Mojo from `mojo` up will do. */
+  forge?: { pkg: string; version: string; mojo: string; with?: string[]; source?: boolean };
   tier: Tier;
   /** Unset means "shelf". */
   status?: Status;
@@ -85,11 +87,15 @@ export const BESIDE: Tier[] = ["oracle", "republished"];
 
 export const STATUS_LABEL: Record<Status, string> = {
   shelf: "on mojoshelf",
+  forge: "on Mojo Forge",
   source: "from source",
   planned: "planned",
 };
 
 export const statusOf = (t: Tin): Status => t.status ?? "shelf";
+
+/** Its newest published version: Mojo Forge's, when it is there. */
+export const latestOf = (t: Tin): string => t.forge?.version ?? t.version;
 
 /** The URL segment of a tin's page: /s/<slug>. */
 export const slugOf = (t: Tin): string => t.name.toLowerCase();
@@ -109,6 +115,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/iceberg.mojo",
     version: "0.17.2",
     mojo: "1.3.0",
+    forge: { pkg: "iceberg", version: "0.18.2", mojo: "1.3.0", with: ["avro", "brotli", "lz4", "snappy", "sqlite", "thrift"] },
     tier: "table",
     what:
       "Native Apache Iceberg. Read a table's metadata.json, pick a snapshot, decode its manifests, plan a scan and read the rows — then create, append, delete, overwrite and expire. No JVM, no Python, no Rust in the path.",
@@ -152,7 +159,7 @@ export const tins: Tin[] = [
     api: "src/parquet",
     version: "0.17.3",
     mojo: "1.3.0",
-    forge: { pkg: "parquet", version: "0.18.1", mojo: "1.3.0", with: ["snappy", "thrift", "lz4", "brotli"] },
+    forge: { pkg: "parquet", version: "0.18.2", mojo: "1.3.0", with: ["brotli", "lz4", "snappy", "thrift"] },
     tier: "format",
     what:
       "The first native Apache Parquet reader and writer in Mojo. It decodes the footer, the page headers, the levels and the values itself, and hands the result back in Arrow memory layout, exportable over the Arrow C Data Interface. That interface is the boundary, not a full Arrow library: there are no compute kernels, no IPC and no Flight.",
@@ -216,13 +223,14 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/objectstore.mojo",
     version: "0.7.3",
     mojo: "1.3.0",
+    forge: { pkg: "objectstore", version: "0.8.2", mojo: "1.3.0" },
     tier: "storage",
     what:
       "Storage and HTTP for Iceberg tables: a FileIO abstraction over local files, HTTP(S) range reads and S3, with the pooled HTTP transport the rest of the stack was missing.",
     oracle: "AWS SigV4 suite 37/37, and S3 verified end-to-end against MinIO in CI",
     bullets: [
       "S3 with SigV4, vended credentials, presigned URLs and multipart upload",
-      "Pooled libcurl transport, so range reads reuse a connection",
+      "An HTTP/1.1 client in Mojo over evloop and OpenSSL, with pooled connections",
       "Pure-Mojo SHA-256 and HMAC on hardware crypto paths",
       "GCS, Azure and plain HTTP range reads alongside local files",
     ],
@@ -233,14 +241,14 @@ export const tins: Tin[] = [
   },
   {
     name: "sqlite",
-    short: "embedded SQL · the catalog store",
+    short: "deprecated: use ehsanmok/sqlite",
     pkg: "sqlite-mojo",
     repo: "https://github.com/magmalake/sqlite.mojo",
     version: "0.4.6",
     mojo: "1.3.0",
     tier: "storage",
     what:
-      "An embedded SQL database: connections, prepared statements, typed columns and RAII transactions over libsqlite3. A fork of ehsanmok/sqlite, made dependency-free so it installs from the registry with no external git repos.",
+      "Deprecated: use ehsanmok/sqlite, on Mojo Forge as sqlite. This is a fork of it, made when the original still needed other git repositories: connections, prepared statements, typed columns and RAII transactions over libsqlite3.",
     oracle: "round-tripped against the sqlite3 shell in both directions",
     bullets: [
       "INTEGER, REAL and TEXT columns, with NULL distinct from empty; BLOB columns aren't exposed",
@@ -256,7 +264,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/postgres.mojo",
     version: "0.4.6",
     mojo: "1.3.0",
-    forge: { pkg: "postgres", version: "0.4.6", mojo: "1.3.0" },
+    forge: { pkg: "postgres", version: "0.4.7", mojo: "1.3.0" },
     tier: "storage",
     what:
       "A PostgreSQL client over libpq: parameterized statements, typed text-format results, transactions with savepoints and COPY, every error carrying its SQLSTATE — and, in a module of its own, a connection pool for a threaded service. A fork of dvirarad/mojo-postgres, rewritten for the 1.x toolchain.",
@@ -277,7 +285,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/arrow-mlake.mojo",
     version: "0.5.3",
     mojo: "1.3.0",
-    forge: { pkg: "arrow-mlake", version: "0.5.3", mojo: "1.3.0" },
+    forge: { pkg: "arrow-mlake", version: "0.5.4", mojo: "1.3.0" },
     tier: "format",
     what:
       "The Apache Arrow memory layout, the C Data Interface and IPC streams in pure Mojo, with no FFI: its one dependency is memory-region-mojo. A stopgap until marrow, the community Arrow for Mojo, builds on Mojo 1.x.",
@@ -295,7 +303,9 @@ export const tins: Tin[] = [
     pkg: "roaring-mojo",
     repo: "https://github.com/magmalake/roaring.mojo",
     benchmarks: "https://magmalake.github.io/roaring.mojo/benchmarks/",
-    version: "0.1.3",
+    version: "0.2.5",
+    mojo: "1.3.0",
+    forge: { pkg: "roaring", version: "0.2.5", mojo: "1.3.0" },
     tier: "format",
     what:
       "Pure-Mojo Roaring bitmaps, 32- and 64-bit, implementing the portable RoaringFormatSpec serialization plus Iceberg's deletion-vector v1 blob framing.",
@@ -340,6 +350,7 @@ export const tins: Tin[] = [
     benchmarks: "https://magmalake.github.io/zstd.mojo/benchmarks/",
     version: "0.4.5",
     mojo: "1.3.0",
+    forge: { pkg: "zstd-mlake", version: "0.4.5", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Zstandard (RFC 8878) in pure Mojo, one-shot and streaming, both directions. No C library: a binary that uses it needs nothing at run time.",
@@ -377,7 +388,7 @@ export const tins: Tin[] = [
     benchmarks: "https://magmalake.github.io/brotli.mojo/benchmarks/",
     version: "0.2.6",
     mojo: "1.3.0",
-    forge: { pkg: "brotli", version: "0.3.0", mojo: "1.3.0" },
+    forge: { pkg: "brotli", version: "0.3.1", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Brotli (RFC 7932), the last of the seven Parquet page codecs: decompression in pure Mojo, with the format's 122 KB static dictionary and its 121 word transforms, and compression through libbrotlienc.",
@@ -452,7 +463,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/memory-region.mojo",
     version: "0.2.6",
     mojo: "1.3.0",
-    forge: { pkg: "memory-region", version: "0.2.6", mojo: "1.3.0" },
+    forge: { pkg: "memory-region", version: "0.2.7", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "A region of bytes, on the heap or in a shared mapping, carved by a bump allocator that returns offsets rather than pointers, so whatever is built in it reads the same in any process that maps it.",
@@ -488,7 +499,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/threads.mojo",
     version: "0.7.6",
     mojo: "1.3.0",
-    forge: { pkg: "threads", version: "0.7.6", mojo: "1.3.0" },
+    forge: { pkg: "threads", version: "0.8.0", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Minimal OS threads for Mojo: spawn and join pthreads, share state through atomics and a mutex, and fan a loop out over cores with parallel_for. A stopgap, distilled from flare, until the language ships its own.",
@@ -508,6 +519,54 @@ export const tins: Tin[] = [
           "It is explicitly a stopgap. When the language ships its own threading, this tin should stop existing.",
         ],
       },
+    ],
+  },
+  {
+    name: "libc",
+    short: "C functions, each declared once",
+    pkg: "libc",
+    repo: "https://github.com/magmalake/libc.mojo",
+    version: "0.1.3",
+    mojo: "1.3.0",
+    status: "forge",
+    forge: { pkg: "libc", version: "0.1.3", mojo: "1.3.0", source: true },
+    tier: "primitive",
+    what:
+      "C library functions for Mojo, each declared once, so that packages which call the same C functions can be used in one program. Mojo accepts one signature per C symbol in a program, so two libraries that declare send differently don't build together.",
+    oracle: "Mojo's standard library: a program that uses both declarations has to build, on Linux and macOS",
+    bullets: [
+      "Files, sockets, name lookup, epoll and kqueue, memory mappings, clocks, processes and threads",
+      "The standard library's declaration where it has one, the C header's otherwise",
+      "A released declaration never changes; new ones are only added",
+      "Shipped as Mojo source, so it works with any Mojo from 1.3.0 up",
+    ],
+    notYet: [
+      "All of libc: it covers what several Mojo libraries already share",
+      "Error handling or struct definitions: you pass pointers and check the result yourself",
+    ],
+  },
+  {
+    name: "evloop",
+    short: "futures · TCP · TLS · HTTP/1.1",
+    pkg: "evloop",
+    repo: "https://github.com/magmalake/evloop.mojo",
+    version: "0.2.0",
+    mojo: "1.3.0",
+    status: "forge",
+    forge: { pkg: "evloop", version: "0.2.0", mojo: "1.3.0" },
+    tier: "primitive",
+    what:
+      "Poll-based futures and a single-threaded executor over epoll and kqueue, for waiting on many sockets at once from ordinary Mojo code. Most of it is flare's reactor, by Ehsan M. Kermani, taken out of its HTTP server.",
+    oracle: "Its own test suite, against local TCP, TLS and HTTP servers",
+    bullets: [
+      "block_on and join_all run futures from synchronous code, with timers and timeouts",
+      "TCP, DNS, and TLS over OpenSSL 3, with the certificate and host name checked by default",
+      "An HTTP/1.1 client with keep-alive pooling",
+      "Blocking calls moved to a thread and awaited like the rest",
+    ],
+    notYet: [
+      "HTTP/2, redirects and decompression in the HTTP client",
+      "An HTTP server: that is flare",
     ],
   },
   {

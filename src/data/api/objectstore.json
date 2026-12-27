@@ -1,51 +1,23 @@
 {
  "tin": "objectstore",
- "version": "0.7.3",
- "rev": "9e60a814ec2d7a9b5aebb0b3ffbfc7f663ffdea8",
+ "version": "0.8.2",
+ "rev": "c7107cfd3a240de2dc1d4b37a9fd25dd4e58817c",
  "package": "objectstore",
  "path": "src/objectstore",
  "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`objectstore` — storage and HTTP for magmalake.",
- "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`.",
+ "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (an HTTP/1.1 client over evloop, TLS through OpenSSL 3), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`.",
  "modules": [
   {
    "path": "objectstore",
    "summary": "`objectstore` — storage and HTTP for magmalake.",
-   "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (a libcurl-backed client, because no Mojo HTTP package\nresolves from conda), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`."
+   "description": "from objectstore import FileIOResolver, HttpClient, S3Client\n\nModules: `http` (an HTTP/1.1 client over evloop, TLS through OpenSSL 3), `crypto` (SHA-256/HMAC, because nothing provides them\nand SigV4 is made of them), `sigv4`, `path` (URI handling), `fileio` (the\n`InputFile`/`OutputFile`/`FileIO` traits and the scheme resolver), `local`,\n`ranges` (coalescing many byte ranges into few requests), `blockcache` (a\nlocal-disk cache of remote reads, off by default), `httpio`, `s3`, and\n— over SAS/bearer URLs only — `gcs` and `azure`."
   },
   {
    "path": "objectstore.aio",
    "summary": "`objectstore.aio`: objectstore's reads as evloop futures.",
-   "description": "For callers that are already inside an evloop task, such as iceberg's scan\noverlapping the next group's reads with this one's decoding, and for anyone\nwho wants many reads in flight from one thread without a batch API:\n\n```mojo\nfrom evloop import block_on\nfrom objectstore.aio import ReadRangesMany\n\nvar chunks = block_on(ReadRangesMany(resolver, locations, ranges))\n```\n\n`ReadRangesMany` is `FileIOResolver.read_ranges_many` as a future: the same\ncoalescing, the same signed S3 requests, the same answers. Its requests go\nover evloop (https://github.com/magmalake/evloop.mojo, flare's reactor and\nfutures by Ehsan M. Kermani, with an HTTP/1.1 client and TLS over dlopen'd\nOpenSSL 3), whatever transport the synchronous API uses, with\n`max_parallel` in flight. Each request is retried on its own under the\nclient's `RetryPolicy`, with the same backoff, while the others carry on.\n\nFiles that are not on S3, and every file when the block cache is on, are\nread synchronously the first time the future is polled (local files are\nfast; HTTP, GCS and Azure reads block the executor's thread meanwhile).\n\nConnections come from a process-wide free list of evloop `HttpPool`s,\nshared with the `objectstore.http_evloop` transport: a future takes one when it\nis made and puts it back when it is dropped, so threads never share one.",
+   "description": "For callers that are already inside an evloop task, such as iceberg's scan\noverlapping the next group's reads with this one's decoding, and for anyone\nwho wants many reads in flight from one thread without a batch API:\n\n```mojo\nfrom evloop import block_on\nfrom objectstore.aio import ReadRangesMany\n\nvar chunks = block_on(ReadRangesMany(resolver, locations, ranges))\n```\n\n`ReadRangesMany` is `FileIOResolver.read_ranges_many` as a future: the same\ncoalescing, the same signed S3 requests, the same answers. Its requests go\nover evloop (https://github.com/magmalake/evloop.mojo, flare's reactor and\nfutures by Ehsan M. Kermani, with an HTTP/1.1 client and TLS over dlopen'd\nOpenSSL 3), even when `install_backend` gave the synchronous API another\ntransport, with `max_parallel` in flight. Each request is retried on its own under the\nclient's `RetryPolicy`, with the same backoff, while the others carry on.\n\nFiles that are not on S3, and every file when the block cache is on, are\nread synchronously the first time the future is polled (local files are\nfast; HTTP, GCS and Azure reads block the executor's thread meanwhile).\n\nConnections come from a process-wide free list of evloop `HttpPool`s,\nshared with `objectstore.http`: a future takes one when it\nis made and puts it back when it is dropped, so threads never share one.",
    "structs": [
-    {
-     "name": "PooledHttp",
-     "signature": "struct PooledHttp",
-     "summary": "An evloop `HttpPool` on loan from the free list (`checkout_pool`).",
-     "traits": [
-      "Movable"
-     ],
-     "fields": [
-      {
-       "name": "pool",
-       "type": "HttpPool"
-      },
-      {
-       "name": "verify",
-       "type": "Bool"
-      }
-     ],
-     "functions": [
-      {
-       "name": "__init__",
-       "overloads": [
-        {
-         "signature": "def __init__(out self, verify: Bool)"
-        }
-       ]
-      }
-     ]
-    },
     {
      "name": "RetryingCall",
      "signature": "struct RetryingCall",
@@ -175,42 +147,6 @@
          "signature": "def take(mut self) -> List[List[List[UInt8]]]"
         }
        ]
-      }
-     ]
-    }
-   ],
-   "functions": [
-    {
-     "name": "checkout_pool",
-     "overloads": [
-      {
-       "signature": "def checkout_pool(verify: Bool) -> PooledHttp",
-       "summary": "A pooled `HttpPool` with this TLS setting, or a new one. Use it on one thread, then `checkin_pool` it."
-      }
-     ]
-    },
-    {
-     "name": "checkin_pool",
-     "overloads": [
-      {
-       "signature": "def checkin_pool(var p: PooledHttp)"
-      }
-     ]
-    },
-    {
-     "name": "evloop_request",
-     "overloads": [
-      {
-       "signature": "def evloop_request(method: String, url: String, headers: List[Header], var body: List[UInt8], range_start: Int, range_end: Int) -> HttpRequest",
-       "summary": "The library's request shape as an evloop `HttpRequest`."
-      }
-     ]
-    },
-    {
-     "name": "from_evloop",
-     "overloads": [
-      {
-       "signature": "def from_evloop(var resp: HttpResponse) -> Response"
       }
      ]
     }
@@ -792,7 +728,7 @@
   {
    "path": "objectstore.crypto",
    "summary": "`objectstore.crypto` — SHA-256, HMAC-SHA256 and hex, in pure Mojo.",
-   "description": "AWS SigV4 is built entirely out of these two primitives, and nothing in the\nMojo ecosystem provides either: hashes.mojo covers the *non-cryptographic*\nhashes Iceberg needs for partition transforms (murmur3, xxhash, CRC32), and no\nconda-resolvable package offers SHA-2. Rather than pull OpenSSL in through a\nsecond FFI shim — libcurl already links it, but its EVP surface is a moving\ntarget across conda builds — this module implements FIPS 180-4 and RFC 2104\ndirectly.\n\nSigV4 hashes the *whole* payload of every signed PUT, so this is not a\nnegligible cost: a purely scalar compression function caps a multipart upload\nat the speed of the hash. The block loop therefore has three backends, chosen\nat compile time by `_BACKEND`:\n\n* `armv8-crypto` — the ARMv8 SHA-2 extension (`sha256h`/`sha256h2`/`sha256su0`\n  /`sha256su1`), which every Apple Silicon and every server aarch64 part has.\n* `x86-sha-ni`   — Intel SHA extensions (`sha256rnds2`/`sha256msg1`\n  /`sha256msg2`), present on AMD Zen and on Intel from Goldmont/Ice Lake\n  client onwards, but *not* on Ice Lake / Sapphire Rapids Xeons.\n* `scalar`       — portable FIPS 180-4, fully unrolled with a 16-word rolling\n  schedule so the whole working set stays in registers.\n\nThe choice is a `comptime` query of the *target's* CPU features, and `mojo`\ncompiles for the host CPU unless told otherwise, so on a normal build (pixi\nsource dependency, `pixi run`, CI) the compile-time answer is the run-time\ntruth. A binary deliberately cross-built with `--target-cpu` for a CPU it will\nnot run on is the one case that would fault, and that is the same contract as\nevery other `-march=native` build.\n\nIf a general-purpose home ever appears, this belongs in hashes.mojo.",
+   "description": "AWS SigV4 is built entirely out of these two primitives, and nothing in the\nMojo ecosystem provides either: hashes.mojo covers the *non-cryptographic*\nhashes Iceberg needs for partition transforms (murmur3, xxhash, CRC32), and no\nconda-resolvable package offers SHA-2. OpenSSL is loaded only for TLS, at the\nfirst https request; signing must not depend on it, so this module implements\nFIPS 180-4 and RFC 2104 directly.\n\nSigV4 hashes the *whole* payload of every signed PUT, so this is not a\nnegligible cost: a purely scalar compression function caps a multipart upload\nat the speed of the hash. The block loop therefore has three backends, chosen\nat compile time by `_BACKEND`:\n\n* `armv8-crypto` — the ARMv8 SHA-2 extension (`sha256h`/`sha256h2`/`sha256su0`\n  /`sha256su1`), which every Apple Silicon and every server aarch64 part has.\n* `x86-sha-ni`   — Intel SHA extensions (`sha256rnds2`/`sha256msg1`\n  /`sha256msg2`), present on AMD Zen and on Intel from Goldmont/Ice Lake\n  client onwards, but *not* on Ice Lake / Sapphire Rapids Xeons.\n* `scalar`       — portable FIPS 180-4, fully unrolled with a 16-word rolling\n  schedule so the whole working set stays in registers.\n\nThe choice is a `comptime` query of the *target's* CPU features, and `mojo`\ncompiles for the host CPU unless told otherwise, so on a normal build (pixi\nsource dependency, `pixi run`, CI) the compile-time answer is the run-time\ntruth. A binary deliberately cross-built with `--target-cpu` for a CPU it will\nnot run on is the one case that would fault, and that is the same contract as\nevery other `-march=native` build.\n\nIf a general-purpose home ever appears, this belongs in hashes.mojo.",
    "aliases": [
     {
      "name": "SHA256_DIGEST_SIZE",
@@ -1717,8 +1653,8 @@
   },
   {
    "path": "objectstore.http",
-   "summary": "`objectstore.http` — an HTTP/HTTPS client over libcurl.",
-   "description": "**Why libcurl.** Nothing in the Mojo package ecosystem gives this repo a TLS\ncapable HTTP client: `floki`, `flare`, `lightbug-http` and `fire-http` all fail\nto resolve from conda (\"No candidates were found\") on both the stable and the\nnightly toolchain, and an object store without HTTPS is not an object store.\nconda-forge's `libcurl` ships TLS and a CA bundle for every platform we target,\nso this tin follows the magmalake FFI recipe (zstd.mojo, lz4.mojo): a tiny C\nshim built as a `pixi-build-cmake` package into `$CONDA_PREFIX/lib`, found by\n`_dlopen.open_library` (with or without `CONDA_PREFIX`) and dlopened once per\nprocess through an `OwnedDLHandle`.\n\nThe shim exists because `curl_easy_setopt` is a C variadic, which a dlopened\nsymbol cannot express; `shim/curl_wrapper.c` collapses a whole request into one\nfixed-arity call and hands back an opaque result object read through accessors.\n\nEvery FFI-calling worker takes the handle as a borrowed `imm` parameter: Mojo\ndestroys a value at its last syntactic use, so a function that both owned the\nhandle and called `get_function` on it would `dlclose` the library before the\nreturned function pointer is invoked.\n\n**Connection reuse.** The curl easy handle lives in the shim and persists\nacross requests, so a second request to the same host reuses its TCP and TLS\nsession instead of shaking hands again — the difference between ~2.9 ms and\n~0.2 ms per range read on loopback. Requests go to a process-wide pool by\ndefault; `new_connection_pool` hands out a private one for a caller that wants\nits connections kept apart.\n\n**Threads.** Requests can be made from several threads at once (shim ABI\n5): `SHARED_POOL` and a batch's multi handle are per thread in the shim, with\ntheir own connections, and what threads share — DNS and TLS sessions — sits\nbehind locks. A thread that exits leaves its connections to the next new one.\nA private pool from `new_connection_pool` belongs to one thread at a time.\n\n**Batches.** `request_many` sends several requests at once and returns when\nall have answered: one thread, curl's multi interface underneath, its own\npersistent connections. A ranged read of a Parquet file is mostly waiting for\nfirst bytes, so overlapping the waits is most of the speed there is to have.\n\n**Retries.** Transport failures, 429 and most 5xx are retried with exponential\nbackoff and jitter, but only for requests that can safely be repeated — see\n`RetryPolicy`. A response that is *returned* is never retried behind the\ncaller's back on a method the server might have already acted on.\n\n**Other transports.** libcurl is the default and needs nothing. A program\ncan install another transport once, before its first request, with\n`install_backend`: then requests, batches, pools, their stats, the clock\nSigV4 signs with and the instance-role lookup all go through it, and the\nshim is never loaded.",
+   "summary": "`objectstore.http` — an HTTP/HTTPS client over evloop.",
+   "description": "The transport is [evloop](https://github.com/magmalake/evloop.mojo): flare's\nreactor and futures, an HTTP/1.1 client, and TLS through OpenSSL 3, which is\nloaded with `dlopen` at the first https request. It is Mojo all the way down\nto the socket calls, so there is no C to build. `_transport.mojo` holds it;\nthis module is the public API, the retries and the headers.\n\n**Certificates.** Chains are checked against OpenSSL's default CA paths: the\nenvironment's bundle (conda's `ca-certificates`), or `SSL_CERT_FILE` and\n`SSL_CERT_DIR` when set. The name must match too. `verify_tls=False` turns\nboth off.\n\n**Proxies.** Not supported: `http_proxy`, `https_proxy` and `all_proxy` are\nnot used, and a request that fails while one of them applies says so.\n\n**Connection reuse.** A second request to the same host reuses its TCP and\nTLS session instead of shaking hands again — the difference between ~2.9 ms\nand ~0.2 ms per range read on loopback. A connection idle for 15 s is not\nreused. Requests go to a process-wide pool by default; `new_connection_pool`\nhands out a private one for a caller that wants its connections kept apart.\n\n**Threads.** Requests can be made from several threads at once: each takes a\nset of connections from the shared pool for the length of a request or batch\nand puts it back, so a thread that exits leaves its connections to the next\none. A private pool belongs to one thread at a time.\n\n**Batches.** `request_many` sends several requests at once and returns when\nall have answered, on one thread. A ranged read of a Parquet file is mostly\nwaiting for first bytes, so overlapping the waits is most of the speed there\nis to have.\n\n**Retries.** Transport failures, 429 and most 5xx are retried with exponential\nbackoff and jitter, but only for requests that can safely be repeated — see\n`RetryPolicy`. A response that is *returned* is never retried behind the\ncaller's back on a method the server might have already acted on.\n\n**Other transports.** A program can install its own once, before its first\nrequest, with `install_backend`: then requests, batches, pools, their stats,\nthe clock SigV4 signs with and the instance-role lookup all go through it.",
    "aliases": [
     {
      "name": "DEFAULT_MAX_PARALLEL",
@@ -1762,12 +1698,12 @@
     },
     {
      "name": "BATCH_POOL",
-     "value": "-1",
+     "value": "BATCHES",
      "summary": "Passed to a backend's `stats`/`reset_stats` for the batch counters."
     },
     {
      "name": "SHARED_POOL",
-     "value": "0",
+     "value": "SHARED",
      "summary": "The process-wide connection pool, which is what every `HttpClient` uses unless it is given one of its own."
     },
     {
@@ -1779,7 +1715,7 @@
     {
      "name": "HttpBackend",
      "signature": "struct HttpBackend",
-     "summary": "A transport other than the libcurl shim: see `install_backend`.",
+     "summary": "A transport other than the built-in one: see `install_backend`.",
      "traits": [
       "Copyable",
       "Movable"
@@ -1826,7 +1762,8 @@
       },
       {
        "name": "version",
-       "type": "def() raises thin -> String"
+       "type": "def() raises thin -> String",
+       "summary": "What `backend_version` answers."
       }
      ]
     },
@@ -1997,7 +1934,7 @@
      "name": "BatchRequest",
      "signature": "struct BatchRequest",
      "summary": "One request of a batch: a `GET` or `HEAD`, optionally ranged.",
-     "description": "`expect_len`, when known, sizes the response buffer up front.",
+     "description": "`expect_len` is the body length to expect when known, else 0: a hint for a\nbackend. The built-in one sizes buffers from Content-Length.",
      "traits": [
       "Copyable",
       "Movable"
@@ -2043,7 +1980,7 @@
      "name": "HttpClient",
      "signature": "struct HttpClient",
      "summary": "An HTTP client over a persistent, reused connection.",
-     "description": "The client itself holds no socket: `pool` names a curl handle living in\nthe shim, and `SHARED_POOL` — the default — is the process-wide one. Two\n`HttpClient` values therefore share connections, which is what makes an\nIceberg scan that opens a new `S3Client` per file cheap. With the default\npool, threads may each make requests at once.\n\nRedirects are **off** by default: a presigned S3 URL carries its signature\nin the query string and must never be silently re-issued elsewhere.",
+     "description": "The client itself holds no socket: `pool` names a set of connections, and\n`SHARED_POOL` — the default — is the process-wide one. Two\n`HttpClient` values therefore share connections, which is what makes an\nIceberg scan that opens a new `S3Client` per file cheap. With the default\npool, threads may each make requests at once.\n\nRedirects are **off** by default: a presigned S3 URL carries its signature\nin the query string and must never be silently re-issued elsewhere.",
      "traits": [
       "Copyable",
       "Movable"
@@ -2096,7 +2033,7 @@
         {
          "signature": "def request_many(self, reqs: List[BatchRequest], max_parallel: Int = Int(16)) -> List[Response]",
          "summary": "Every request in `reqs` at once, answers in the same order.",
-         "description": "Like `request`, a status comes back as a `Response` and only a\ntransport failure raises. A request that failed in transport or got\na retryable answer is tried again on its own, under `self.retry`.\nBatches are `GET`s and `HEAD`s, which are always safe to repeat. A\nshim older than ABI 4 has no batches: then they run one by one."
+         "description": "Like `request`, a status comes back as a `Response` and only a\ntransport failure raises. A request that failed in transport or got\na retryable answer is tried again on its own, under `self.retry`.\nBatches are `GET`s and `HEAD`s, which are always safe to repeat."
         }
        ]
       },
@@ -2159,7 +2096,16 @@
      "overloads": [
       {
        "signature": "def backend_name() -> String",
-       "summary": "`\"libcurl\"`, or the installed backend's name."
+       "summary": "`\"evloop\"`, or the installed backend's name."
+      }
+     ]
+    },
+    {
+     "name": "backend_version",
+     "overloads": [
+      {
+       "signature": "def backend_version() -> String",
+       "summary": "One line on the transport in use, for a program's `version` output."
       }
      ]
     },
@@ -2168,8 +2114,8 @@
      "overloads": [
       {
        "signature": "def new_connection_pool() -> Int",
-       "summary": "A private pool: one persistent curl handle, its own connections.",
-       "description": "Returns an opaque handle to pass as `HttpClient.pool`. **The caller owns\nit** and must call `free_connection_pool`; there is no destructor here\nbecause `HttpClient` is `Copyable`, and a copyable owner of a C resource\nis a double free waiting to happen. Most callers want `SHARED_POOL`."
+       "summary": "A private pool: its own connections, shared with no other client.",
+       "description": "Returns an opaque handle to pass as `HttpClient.pool`. **The caller owns\nit** and must call `free_connection_pool`; there is no destructor here\nbecause `HttpClient` is `Copyable`: every copy names the same pool. Most callers want `SHARED_POOL`."
       }
      ]
     },
@@ -2188,7 +2134,7 @@
       {
        "signature": "def pool_stats(pool: Int = Int(0)) -> Tuple[Int, Int]",
        "summary": "`(requests, connections)` for a pool since the last `reset_pool_stats`.",
-       "description": "`connections` is what curl actually opened, so reuse is the observation\nthat it stays at 1 while `requests` climbs — which is how the tests prove\nit rather than inferring it from a stopwatch."
+       "description": "`connections` is how many sockets were opened, so reuse is the observation\nthat it stays at 1 while `requests` climbs — which is how the tests prove\nit rather than inferring it from a stopwatch. `SHARED_POOL`'s counts are\nevery thread's together."
       }
      ]
     },
@@ -2201,31 +2147,12 @@
      ]
     },
     {
-     "name": "shim_abi",
-     "overloads": [
-      {
-       "signature": "def shim_abi() -> Int",
-       "summary": "1 = a fresh curl handle per request (0.1.x); 2 = pooled connections; 3 = `instance_credentials_blob`; 4 = batches (`request_many`); 5 = safe from several threads; 6 = bodies received into a buffer this side owns. An installed backend provides 1 to 5, so it answers 5 without loading the shim."
-      }
-     ]
-    },
-    {
      "name": "instance_credentials_blob",
      "overloads": [
       {
        "signature": "def instance_credentials_blob() -> String",
-       "summary": "The EC2 instance role's credentials, as the shim's IMDSv2 lookup hands     them back: `access-key-id secret token expiry-epoch`, or `\"\"` when     there are none.",
-       "description": "The shim caches the answer for the process, \"none\" included, so this is\n    cheap to call per request. A shim older than ABI 3 has no lookup and\n    answers `\"\"` as well."
-      }
-     ]
-    },
-    {
-     "name": "header_blob",
-     "overloads": [
-      {
-       "signature": "def header_blob(headers: List[Header]) -> String",
-       "summary": "Headers as the shim wants them: `Name: Value` lines joined by LF.",
-       "description": "An HTTP header value cannot contain a bare LF, so this encoding is\nlossless and spares the FFI boundary a `char*[]`."
+       "summary": "The EC2 instance role's credentials (IMDSv2), as `access-key-id\\nsecret\\ntoken\\nexpiry-epoch`, or `\"\"` when there are none.",
+       "description": "The answer is cached for the process, \"none\" included, so this is cheap\nto call per request."
       }
      ]
     },
@@ -2288,12 +2215,20 @@
      ]
     },
     {
-     "name": "parse_headers",
+     "name": "evloop_request",
      "overloads": [
       {
-       "signature": "def parse_headers(raw: String) -> List[Header]",
-       "summary": "Parses curl's raw header text into pairs.",
-       "description": "curl emits one header block per response it sees, so a redirect chain or a\n`100 Continue` produces several. Only the last block describes the\nresponse the caller gets, so a new status line resets the accumulator."
+       "signature": "def evloop_request(method: String, url: String, headers: List[Header], var body: List[UInt8], range_start: Int, range_end: Int) -> HttpRequest",
+       "summary": "The library's request shape as an evloop `HttpRequest`.",
+       "description": "Nothing is added that a store could misread: no Accept-Encoding (a\ndecoded body would not match its Content-Length or its Range) and no\nContent-Type the caller didn't give (S3 folds a form POST's body into the\nrequest it verifies)."
+      }
+     ]
+    },
+    {
+     "name": "from_evloop",
+     "overloads": [
+      {
+       "signature": "def from_evloop(var resp: HttpResponse) -> Response"
       }
      ]
     },
@@ -2313,29 +2248,20 @@
        "signature": "def reset_batch_stats()"
       }
      ]
-    },
-    {
-     "name": "curl_version",
-     "overloads": [
-      {
-       "signature": "def curl_version() -> String",
-       "summary": "Libcurl's own version banner, e.g. `libcurl/8.9.1 OpenSSL/3.3.1 …`, or the installed backend's."
-      }
-     ]
     }
    ]
   },
   {
    "path": "objectstore.http_evloop",
-   "summary": "The HTTP transport over evloop (magmalake/evloop.mojo), no C shim.",
-   "description": "libcurl stays the default; a program opts in with one call before its first\nrequest:\n\n```mojo\nfrom objectstore import http_evloop\n\ndef main() raises:\n    http_evloop.install()\n    ...  # every objectstore request now goes through evloop\n```\n\n\nevloop is flare's reactor and futures (github.com/ehsanmok/flare, MIT, Ehsan\nM. Kermani) taken out of its HTTP server, plus a small HTTP/1.1 client and\nTLS over OpenSSL 3 loaded with `dlopen`. Here, every request is an evloop\n`HttpCall`, and a batch is one `JoinAll` that keeps `max_parallel` of them in\nflight on one thread.\n\nWhat maps to what:\n\n| objectstore              | here                                                |\n|--------------------------|-----------------------------------------------------|\n| `SHARED_POOL`            | `objectstore.aio`'s free list of `HttpPool`s: a     |\n|                          | thread takes one per request or batch and puts it   |\n|                          | back, so threads never share one, and its keep-alive|\n|                          | connections serve whichever thread takes it next    |\n| `new_connection_pool`    | one dedicated `HttpPool`                            |\n| `pool_stats`             | requests made, connections opened                   |\n| `request_many`           | `JoinAll[Try[Timeout[HttpCall]]]`, `max_parallel`   |\n|                          | in flight at once; a failed request is `None`       |\n| `timeout_ms`             | `Timeout` around each call: the whole request       |\n| `verify_tls=False`       | a pool whose `TlsConnector` skips verification      |\n| `follow_redirects`       | followed here, at most 5 hops (evloop never does)   |\n| the SigV4 clock          | `clock_gettime(CLOCK_REALTIME)`                     |\n| IMDSv2 credentials       | the same three requests the shim makes, cached      |\n|                          | until five minutes before they expire               |\n\nEach call runs on a fresh `evloop.Executor` on the calling thread: evloop's\nwakers belong to the thread that made the executor, and an executor costs a\nfew syscalls, small beside a network round trip.\n\nEvery request sends no Accept-Encoding and decodes nothing (an object store\nserves bytes, and a decoded body would not match its Content-Length or its\nRange), and sends no Content-Type unless the caller gives one.",
+   "summary": "Kept so that programs written when evloop was opt-in still compile.",
+   "description": "The evloop transport is what `objectstore.http` uses on its own; there is\nnothing to install.",
    "functions": [
     {
      "name": "install",
      "overloads": [
       {
        "signature": "def install()",
-       "summary": "Routes all of objectstore's HTTP through evloop (see the module docstring). Call once, before the first request."
+       "summary": "Selects the built-in transport, which is already the default: this only undoes an earlier `install_backend`."
       }
      ]
     }
@@ -3017,7 +2943,7 @@
   {
    "path": "objectstore.s3",
    "summary": "`objectstore.s3` — an S3 client over `HttpClient`, signed with SigV4.",
-   "description": "Covers what an Iceberg reader and writer actually issue: `GetObject` (with\n`Range`, because a Parquet reader wants the footer before anything else),\n`PutObject` (multipart above a threshold), `HeadObject`, `DeleteObject` and a\npaginated `ListObjectsV2`.\n\nAddressing works both ways. Virtual-host style (`bucket.s3.region.amazonaws.com`)\nis what AWS prefers; path style (`endpoint/bucket/key`) is what MinIO, Ceph and\nmost S3-compatible servers default to, and what a bucket name with dots forces\neven on AWS. `S3Config.path_style` picks, and a custom `endpoint` makes this\nwork against MinIO, R2 or anything else that speaks the protocol.\n\nCredentials come from five places, in the order a caller should expect:\nexplicit properties, the `AWS_*` environment, the **EC2 instance role**\n(IMDSv2, when neither of those set a key and no custom endpoint is\nconfigured), REST-catalog **vended credentials** (which are just properties\nunder a location prefix — see `fileio.FileIOResolver`), and presigned URLs,\nwhich carry the signature in the query string and need no credentials at the\npoint of use at all.\n\nThe instance role is what AWS SDKs fall back to as well. The shim does the\nlookup and caches it for the process, \"not on EC2\" included, until five\nminutes before the credentials expire. `AWS_EC2_METADATA_DISABLED=true` turns\nit off and `AWS_EC2_METADATA_SERVICE_ENDPOINT` points it elsewhere. From a\ncontainer, the instance's metadata hop limit must be at least 2.",
+   "description": "Covers what an Iceberg reader and writer actually issue: `GetObject` (with\n`Range`, because a Parquet reader wants the footer before anything else),\n`PutObject` (multipart above a threshold), `HeadObject`, `DeleteObject` and a\npaginated `ListObjectsV2`.\n\nAddressing works both ways. Virtual-host style (`bucket.s3.region.amazonaws.com`)\nis what AWS prefers; path style (`endpoint/bucket/key`) is what MinIO, Ceph and\nmost S3-compatible servers default to, and what a bucket name with dots forces\neven on AWS. `S3Config.path_style` picks, and a custom `endpoint` makes this\nwork against MinIO, R2 or anything else that speaks the protocol.\n\nCredentials come from five places, in the order a caller should expect:\nexplicit properties, the `AWS_*` environment, the **EC2 instance role**\n(IMDSv2, when neither of those set a key and no custom endpoint is\nconfigured), REST-catalog **vended credentials** (which are just properties\nunder a location prefix — see `fileio.FileIOResolver`), and presigned URLs,\nwhich carry the signature in the query string and need no credentials at the\npoint of use at all.\n\nThe instance role is what AWS SDKs fall back to as well. `_transport` does the\nlookup and caches it for the process, \"not on EC2\" included, until five\nminutes before the credentials expire. `AWS_EC2_METADATA_DISABLED=true` turns\nit off and `AWS_EC2_METADATA_SERVICE_ENDPOINT` points it elsewhere. From a\ncontainer, the instance's metadata hop limit must be at least 2.",
    "aliases": [
     {
      "name": "SERVICE",
@@ -3672,8 +3598,8 @@
      "overloads": [
       {
        "signature": "def epoch_now() -> Int",
-       "summary": "Seconds since the Unix epoch, via the FFI shim.",
-       "description": "Mojo's `std.time` offers only a monotonic clock, and SigV4 needs a real\nUTC timestamp — AWS rejects requests more than 15 minutes out of skew.\nAn installed HTTP backend supplies it instead."
+       "summary": "Seconds since the Unix epoch.",
+       "description": "Mojo's `std.time` offers only a monotonic clock, and SigV4 needs a real\nUTC timestamp — AWS rejects requests more than 15 minutes out of skew."
       }
      ]
     },

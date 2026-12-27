@@ -1,5 +1,5 @@
 ---
-checked: 0.18.1
+checked: 0.18.2
 ---
 
 ## What it's for
@@ -17,7 +17,7 @@ pixi add "mojo-compiler==1.3.0"
 pixi shelf add parquet-mojo    # 0.17.3, without ZSTD, BROTLI and LZ4
 ```
 
-This page describes 0.18.1, which is on Mojo Forge. mojoshelf still has 0.17.3, which on its own handles only `UNCOMPRESSED`, `SNAPPY` and `GZIP`. Most Parquet in the wild, Iceberg's included, is ZSTD, so from mojoshelf add `parquet-full-mojo` instead and pass its `AllCodecs` to the reader and writer; see [parquet-full](/s/parquet-full).
+This page describes 0.18.2, which is on Mojo Forge. mojoshelf still has 0.17.3, which on its own handles only `UNCOMPRESSED`, `SNAPPY` and `GZIP`. Most Parquet in the wild, Iceberg's included, is ZSTD, so from mojoshelf add `parquet-full-mojo` instead and pass its `AllCodecs` to the reader and writer; see [parquet-full](/s/parquet-full).
 
 ## Quick start
 

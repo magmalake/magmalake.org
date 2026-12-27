@@ -1,5 +1,5 @@
 ---
-checked: 0.7.6
+checked: 0.8.0
 ---
 
 ## What it's for
