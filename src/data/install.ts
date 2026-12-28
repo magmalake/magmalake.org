@@ -65,7 +65,7 @@ const forgeNote = (f: NonNullable<Tin["forge"]>): string =>
     : `Prebuilt ${f.version} from ${FORGE}, for macOS (Apple silicon) and Linux (x86-64). It needs exactly Mojo ${f.mojo}.${f.with ? clashNote(f.with) : ""}`;
 
 const sourceNote = (t: Tin): string =>
-  `Not on ${FORGE} yet: pixi builds ${t.version} from its repository, with Mojo ${t.mojo ?? DEFAULT_MOJO}.`;
+  `Not on ${FORGE}: pixi builds ${t.version} from its repository, with Mojo ${t.mojo ?? DEFAULT_MOJO}.`;
 
 /** The shell that installs a package, and a line under it (HTML). */
 export const installOf = (t: Tin): { code: string; note: string } =>

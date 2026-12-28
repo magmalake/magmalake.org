@@ -4,14 +4,14 @@
 //   node scripts/api-docs.mjs            every tin in src/data/tins.ts
 //   node scripts/api-docs.mjs iceberg    just these slugs
 //
-// For each tin it asks mojoshelf which commit its version was published from
-// (`pixi shelf info <pkg>`), exports that commit of the repo, and runs
+// For each tin it exports the commit its version was published from (its Mojo
+// Forge tag, or the commit in src/data/tincommits.json), and runs
 // `mojo doc` over the tin's package with every other tin's sources on the
 // include path. The toolchain is the one pinned in scripts/api-docs/pixi.toml.
 // The JSON it writes is trimmed to what the page uses and carries the version
 // and commit it came from, so a diff of src/data/api shows what changed.
 //
-// Needs git, pixi with the shelf extension, and the network. Cloudflare's build
+// Needs git, pixi and the network. Cloudflare's build
 // has none of that and doesn't run this: the JSON is committed.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -28,21 +28,14 @@ const OUT = join(SITE, "src", "data", "api");
 
 const { tins, slugOf, statusOf, latestOf } = await import(join(SITE, "src", "data", "tins.ts"));
 
+const commits = JSON.parse(readFileSync(join(SITE, "src", "data", "tincommits.json"), "utf8"));
+
 const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 1 << 28, ...opts });
 
-/** The tag of a tin on Mojo Forge. Otherwise the commit mojoshelf published `t.version` from, or its newest version when
- * `newest` is set; the default branch's head for a tin that isn't published yet. */
-function revOf(t, newest = false) {
-  if (t.forge) return `v${t.forge.version}`;
-  if (statusOf(t) === "shelf") {
-    const info = run("pixi", ["shelf", "info", t.pkg]);
-    const line = info.split("\n").find((l) => (newest ? /^\d\S* \([0-9a-f]+\) published/.test(l.trim()) : l.trim().startsWith(`${t.version} (`)));
-    if (!line) throw new Error(`${t.pkg} ${newest ? "has no version" : `${t.version} is not`} in \`pixi shelf info\``);
-    return line.trim().split(/[()]/)[1];
-  }
-  return "HEAD";
-}
+/** The tag of a package on Mojo Forge, or the published commit of one built from its repository
+ * (src/data/tincommits.json); the default branch's head for one that is in neither. */
+const revOf = (t) => (t.forge ? `v${t.forge.version}` : (commits[t.pkg]?.commit ?? "HEAD"));
 
 /** Exports `rev` of the tin's repo to CACHE/src/<slug>; returns the full sha. */
 function fetchSource(t, rev) {
@@ -208,7 +201,7 @@ const mojoVersion = run("pixi", ["run", "--manifest-path", join(TOOL, "pixi.toml
 // checkout per tin.
 const sources = new Map();
 for (const t of [...tins.filter((t) => statusOf(t) !== "planned"), ...UNLISTED]) {
-  const rev = revOf(t, !selected.includes(t));
+  const rev = revOf(t);
   const sha = fetchSource(t, rev);
   const root = join(CACHE, "src", slugOf(t));
   let pkg;
