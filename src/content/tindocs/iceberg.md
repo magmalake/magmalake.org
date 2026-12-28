@@ -1,5 +1,5 @@
 ---
-checked: 0.18.2
+checked: 0.18.3
 ---
 
 ## What it's for
@@ -17,7 +17,7 @@ pixi add "mojo-compiler==1.3.0"
 pixi shelf add iceberg-mojo    # 0.17.2, and the fifteen tins under it
 ```
 
-This page describes 0.18.2, which is on Mojo Forge; mojoshelf still has 0.17.2. It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
+This page describes 0.18.3, which is on Mojo Forge; mojoshelf still has 0.17.2. It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
 
 ## Quick start
 
@@ -147,6 +147,7 @@ It also fixes these, which matter if you are on 0.16.0 or earlier:
 - **It depends on [parquet](/s/parquet) alone** for every codec, not on parquet-full.
 - **Fixed in 0.18.1:** a process forked after a request no longer shares its parent's connections, which could mix up their responses.
 - **C functions are declared in [libc](/s/libc)** from 0.18.2. If your program declares the same ones itself, such as `send` or `open`, use `libc` for them too: Mojo accepts one signature per C function in a program.
+- **The SQL catalog uses [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite)** from 0.18.3, in place of our fork, `sqlite-mojo`. The Mojo Forge package already did. A project can't have `sqlite-mojo`, or conda-forge's `sqlite` (the `sqlite3` command), beside it.
 
 ## Errors and limits
 

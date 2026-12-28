@@ -115,7 +115,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/iceberg.mojo",
     version: "0.17.2",
     mojo: "1.3.0",
-    forge: { pkg: "iceberg", version: "0.18.2", mojo: "1.3.0", with: ["avro", "brotli", "lz4", "snappy", "sqlite", "thrift"] },
+    forge: { pkg: "iceberg", version: "0.18.3", mojo: "1.3.0", with: ["avro", "brotli", "lz4", "snappy", "sqlite", "thrift"] },
     tier: "table",
     what:
       "Native Apache Iceberg. Read a table's metadata.json, pick a snapshot, decode its manifests, plan a scan and read the rows — then create, append, delete, overwrite and expire. No JVM, no Python, no Rust in the path.",
