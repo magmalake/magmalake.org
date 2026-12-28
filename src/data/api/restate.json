@@ -1,10 +1,10 @@
 {
  "tin": "restate",
- "version": "0.4.1",
- "rev": "e391b04b0de1f0c1f5f1b5ab736d43d171e4d1f8",
+ "version": "0.6.0",
+ "rev": "4a3a3dc963fccc04c6b2447e54bebd9ad19b04bb",
  "package": "restate",
  "path": "src/restate",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
+ "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "`restate` — durable execution flows in Mojo, via Restate (restate.dev).",
  "description": "The Rust shim (ffi/ -> librestatemojo.dylib) embeds the Restate Rust SDK: it\nowns the HTTP/2 endpoint, the event loop, and the journal. Mojo owns the\nbusiness logic, driven by a synchronous loop:\n\n    from restate import App\n\n    def main() raises:\n        var stats = Stats(0)\n        _ = App.run[Stats, __functions_in_module()](\"Counter\", stats)\n\nThat loop is single-threaded, and a handler that `call`s another handler served\nby the same process therefore deadlocks. `App.serve` is the concurrent form —\nthe same loop on N threads, via threads-mojo's `TypedPool`:\n\n    from restate import App, Invocation, OpaquePtr\n\n    def handle(app: App, inv: Invocation, worker: Int, ctx: OpaquePtr) raises:\n        app.complete(inv, \"ok\")\n\n    def main() raises:\n        var app = App(\"Counter\", [\"add\", \"get\"], object=True)\n        _ = app.serve[handle](num_workers=4)   # until app.stop()\n\nWith two or more workers one thread can wait for a call while another runs the\ncallee, so self-calls complete. See `HandlerFn` for the handler's obligations\nand `App.stop` for how a worker parked in `next()` is released.\n\nSemantics: on retry or resume, Restate re-invokes the handler and replays the\njournal — ctx operations (`sleep`, `call`, `get_state`, `run_*`, ...) return\ntheir journaled results instantly, so handler logic must be deterministic\nbetween them; wrap non-deterministic work in `run_enter`/`run_exit`. When\nRestate suspends an invocation (e.g. a long `sleep`), the pending operation\nraises a suspension error: abandon the invocation and keep serving — Restate\nre-delivers it later.\n\nPayloads are raw bytes on the wire; the String helpers below treat them as\nUTF-8 (use the `_bytes` variants for binary data).",
  "modules": [
@@ -47,7 +47,7 @@
     },
     {
      "name": "HandlerFn",
-     "value": "def(App, Invocation, Int, Pointer[UInt8, MutUntrackedOrigin]) raises thin -> None",
+     "value": "def(App, Invocation, Int, OpaquePtr) raises thin -> None",
      "summary": "What `App.serve` runs for each invocation: `(app, inv, worker, ctx)`.",
      "description": "**Thin**, i.e. non-capturing — it is reached through a pthread start routine,\nwhich takes a C function pointer and one `void *`. Anything the handler needs\nbeyond the app and the invocation travels through `ctx`, exactly as in\n`threads.parallel_for`.\n\nIt *may* raise, unlike a raw thread body: `serve` wraps each call, so a raise\nis caught, the invocation is `abandon`ed (Restate re-delivers it), and the\nworker carries on. Suspension arrives this way too — `is_suspended(e)` — and is\nnot logged, because it is normal.\n\nA handler must finish its invocation: `complete`, `fail`, or raise. Returning\nwithout doing any of those leaks the invocation handle in the shim and leaves\nRestate waiting."
     }
@@ -380,7 +380,7 @@
        "name": "run",
        "overloads": [
         {
-         "signature": "def run[T: AnyType, funcs: Tuple[funcs.Ts], /](service: String, ref state: T, object: Bool = True, workflow: Bool = False, host: String = \"0.0.0.0\", port: Int = Int(9080), num_workers: Int = Int(0)) -> Int",
+         "signature": "def run[T: AnyType, funcs: Tuple[*funcs.Ts], /](service: String, ref state: T, object: Bool = True, workflow: Bool = False, host: String = \"0.0.0.0\", port: Int = Int(9080), num_workers: Int = Int(0)) -> Int",
          "summary": "Discover the module's handlers, serve them, and block until stopped.",
          "description": "The whole driver:\n\n    @fieldwise_init\n    struct Stats(Copyable, Movable):\n        var seen: Int64\n\n    def handle_add(app: App, inv: Invocation, w: Int, ctx: Ctx[Stats]) raises:\n        app.complete(inv, String(\"ok\"))\n\n    def main() raises:\n        var stats = Stats(0)\n        _ = App.run[Stats, __functions_in_module()](\"Counter\", stats)\n\nEvery `handle_*` in the calling module is registered under its name\nwithout the prefix and dispatched to by that name. There is no list to\nkeep in step with the handlers, because there is no list.\n\nPass `__functions_in_module()` for `funcs`. `state` is process-local\nand shared by every worker — see `Ctx`.\n\nReturns how many invocations completed without raising."
         }
@@ -400,7 +400,7 @@
        "name": "serve",
        "overloads": [
         {
-         "signature": "def serve[handler: def(Self, Invocation, Int, Pointer[UInt8, MutUntrackedOrigin]) raises thin -> None](self, num_workers: Int = Int(0), ctx: Pointer[UInt8, MutUntrackedOrigin] = opaque_ptr(Int(0))) -> Int",
+         "signature": "def serve[handler: def(Self, Invocation, Int, OpaquePtr) raises thin -> None](self, num_workers: Int = Int(0), ctx: OpaquePtr = opaque_ptr(Int(0))) -> Int",
          "summary": "Run `handler` on `num_workers` threads until `stop()` is called.",
          "description": "The concurrent counterpart to the `while True: app.next()` loop, and\nthe reason a handler may now `call` another handler served by this same\nprocess: with two or more workers, one thread waits for the callee\nwhile another picks it up. With one worker that is still a deadlock,\nexactly as before.\n\nBlocks until every worker has left its loop, then returns.",
          "parameters": [
@@ -466,7 +466,7 @@
        "name": "from_opaque",
        "overloads": [
         {
-         "signature": "def from_opaque(ptr: Pointer[UInt8, MutUntrackedOrigin]) -> Self",
+         "signature": "def from_opaque(ptr: OpaquePtr) -> Self",
          "summary": "Rebuild the typed view inside a worker, from what `serve` passed."
         }
        ]
