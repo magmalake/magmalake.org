@@ -1,6 +1,6 @@
 {
  "tin": "k8s",
- "version": null,
+ "version": "0.2.8",
  "rev": "e52a9fbd70112a65573c643e41380aad1eef48a3",
  "package": "k8s",
  "path": "src/k8s",

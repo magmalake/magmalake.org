@@ -246,7 +246,7 @@ for (const t of selected) {
   const name = pkg.split("/").pop();
   const api = {
     tin: t.name,
-    version: statusOf(t) === "source" ? null : latestOf(t),
+    version: latestOf(t),
     rev: sha,
     package: name,
     path: pkg,
