@@ -1,29 +1,19 @@
 ---
-checked: 0.1.0
+checked: 0.2.0
 ---
 
 ## What it's for
 
-xml reads the XML that cloud APIs answer with: EC2 responses, S3 bucket listings, Azure Blob results. It's a pull parser plus a flat, read-only tree you query by path, like `reservationSet/item/instancesSet/item`. It has no dependencies and no FFI. It's for Mojo clients of those APIs that don't want a C library for one response format. It isn't on mojoshelf yet, and no other tin depends on it so far.
+xml reads XML 1.0 documents, such as the answers of cloud APIs: EC2 responses, S3 bucket listings, Azure Blob results. It's a pull parser plus a flat, read-only tree you query by path, like `reservationSet/item/instancesSet/item`. It has no dependencies and no FFI.
 
 ## Install
 
-xml isn't on mojoshelf, so `pixi shelf add` won't find it. Build it from its repository as a pixi git dependency instead:
-
 ```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
+pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app
+pixi add "mojo-compiler==1.3.0" "https://forge.mojolang.org::xml"
 ```
 
-Then add it to `pixi.toml` and run `pixi install`:
-
-```toml
-[dependencies]
-xml-mojo = { git = "https://github.com/magmalake/xml.mojo", branch = "main" }
-```
-
-Pin a `rev` rather than tracking `main` if you want builds that don't move. You can also skip the package and compile from a checkout with `-I ../xml.mojo/src`.
+It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly Mojo 1.3.0.
 
 ## Quick start
 
@@ -58,30 +48,52 @@ Everything is exported from `xml`.
 
 **`Document`**: the whole document as a tree. A node is an element, named by an `Int` id; `NO_NODE` (`-1`) means none.
 
-- `Document.parse(doc: String) raises -> Document`: parses the whole document, raising on malformed XML or a missing root.
+- `Document.parse(doc: String) raises -> Document`: parses the whole document, raising on malformed XML or a missing root. `Document.parse(data=bytes)` takes a `Span[UInt8]` and works out the encoding: UTF-8, UTF-16, ISO-8859-1 or US-ASCII.
 - `root(self) -> Int`, `parent(self, node: Int) -> Int` and `children(self, node: Int) -> List[Int]`; `len(doc)` is the number of elements.
 - `name(self, node: Int) -> String`: the element's name as written, prefix included.
-- `text(self, node: Int) -> String`: the element's own text, entity-decoded, without the whitespace between its child elements.
-- `attr(self, node: Int, name: String, default: String = "") -> String`: an attribute's value, matched by its full name.
+- `text(self, node: Int) -> String`: the element's own text, with references replaced and without the indentation between its child elements. Text that is only spaces is kept in an element without children.
+- `attr(self, node: Int, name: String, default: String = "") -> String`: an attribute's value, matched by its full name. `has_attr` tells a missing attribute from an empty one.
 - `child(self, node: Int, name: String) -> Int` and `child_text(self, node: Int, name: String, default: String = "") -> String`: the first child with that local name, or its text.
 - `find_all(self, node: Int, path: String) -> List[Int]`: every element reached by the `/`-separated path, in document order. `find(self, node: Int, path: String) -> Int` and `find_text(self, node: Int, path: String, default: String = "") -> String` take the first.
 
-**`XmlReader(doc: String)`**: the pull parser `Document` is built on, holding its own copy of the bytes.
+**`XmlReader(doc: String)`** or **`XmlReader(data=bytes)`**: the pull parser. Creating one can raise.
 
 - `next(mut self) raises -> XmlEvent`: the next event. Call it until `kind` is `EVENT_EOF`.
 - `depth(self) -> Int`: how many elements are open.
-- **`XmlEvent`** has `kind` (`EVENT_START`, `EVENT_END`, `EVENT_TEXT` or `EVENT_EOF`), `name`, `text` and `attrs: List[Attr]`; an **`Attr`** has `name` and `value`. A self-closing tag gives a start and an end.
+- **`XmlEvent`** has `kind`, `name`, `text` and `attrs: List[Attr]`; an **`Attr`** has `name` and `value`. The kinds are `EVENT_START`, `EVENT_END`, `EVENT_TEXT`, `EVENT_PI` (a processing instruction), `EVENT_SKIPPED` (an entity that wasn't read) and `EVENT_EOF`. A self-closing tag gives a start and an end.
 
-Also exported: `local_name(name: String) -> String`, which strips a namespace prefix, `is_blank(s: String) -> Bool`, and `decode_entities(raw: Span[UInt8, _]) raises -> String`.
+Also exported: `local_name(name: String) -> String`, which strips a namespace prefix, and `is_blank(s: String) -> Bool`.
 
 ## Errors and limits
 
-- Malformed structure raises `xml: <what> at byte <offset>`: tags that don't nest or close with matching names, more than one root, text or CDATA outside the root, unquoted or unterminated attributes. Entity errors (`xml: unknown entity &foo;`, `xml: unterminated entity reference`, bad or out-of-range character references) carry no offset.
-- The five predefined entities and numeric references are decoded; CDATA comes back as text, verbatim. Comments, processing instructions, the XML declaration and `DOCTYPE` are skipped.
+- It is a non-validating processor of XML 1.0, fifth edition. A document that isn't well-formed raises an error with the line and column.
+- The DTD inside the document is parsed: its entities are expanded, its attribute defaults filled in and attribute values normalised. Elements aren't checked against it.
+- External entities and DTDs are never fetched. The reader reports such an entity as `EVENT_SKIPPED`; `Document` raises an error.
+- Entity bombs are refused: beyond 8 MiB, entities may expand to at most 100 times the size of the document.
 - Path segments match local names (`ec2:item` matches `item`) and `*` matches any element. There are no predicates, attribute steps or `//`. `attr` matches the full name, prefix included.
-- It isn't validating: DTDs and schemas are ignored, and namespaces are left as written. The whole document is held in memory.
-- Node ids aren't checked: pass `NO_NODE` or an out-of-range id to `name`, `text` or `children` and you index past the arrays. Compare with `NO_NODE` first.
+- Namespaces are left as written, XML 1.1 documents are read as 1.0, and comments and notations are checked but not reported. The whole document is held in memory.
+- Node ids aren't checked: compare with `NO_NODE` before you pass one to `name`, `text` or `children`.
+
+## Changed in 0.2.0
+
+- Malformed documents that used to parse now raise an error.
+- `XmlReader(...)` can raise, and `next()` can return `EVENT_PI` and `EVENT_SKIPPED`.
+- `decode_entities` is gone.
+
+## Speed
+
+MB/s on an Apple M4, one thread, against the C and C++ libraries from conda-forge:
+
+| | S3 listing | EC2, indented | OpenStreetMap | English prose | Chinese prose |
+|---|---:|---:|---:|---:|---:|
+| `XmlReader` | 377 | 402 | 280 | 3142 | 1833 |
+| expat 2.11.0 | 349 | 322 | 228 | 663 | 1120 |
+| `Document` | 705 | 660 | 480 | 6056 | 2705 |
+| libxml2 2.15.4 tree | 364 | 280 | 157 | 1828 | 633 |
+| pugixml 1.15 tree | 2760 | 2552 | 2153 | 5066 | 4928 |
+
+pugixml skips many of the checks above.
 
 ## Tests
 
-`pixi run test` (nightly) and `pixi run -e stable test` (Mojo 1.2.0) run `tests/xml_test.mojo`, the tin's own suite. CI runs it on both toolchains on Linux and macOS.
+`pixi run test` runs the unit tests, and `pixi run conformance` the [W3C suite](https://www.w3.org/XML/Test/), whose results are compared with expat's. CI runs both.
