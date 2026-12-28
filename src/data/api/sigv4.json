@@ -1,0 +1,430 @@
+{
+ "tin": "sigv4",
+ "version": "0.1.6",
+ "rev": "b6a47e08e939a325662e9d1b2baaa8103d56397b",
+ "package": "sigv4",
+ "path": "src/sigv4",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`sigv4` — AWS Signature Version 4 for Mojo.",
+ "description": "`sigv4.crypto` is SHA-256, HMAC-SHA256 and hex in pure Mojo (ARMv8 SHA-2 and\nx86 SHA-NI backends chosen at compile time, scalar otherwise). `sigv4.signer`\nis the signing algorithm itself: canonical request, string to sign, signing\nkey ladder, the `Authorization` header and presigned query strings.\n\n```mojo\nfrom sigv4.signer import AmzTime, Header, QueryParam, sign_request\nfrom sigv4.crypto import sha256_hex\n\nvar body = String('{\"Granularity\":\"MONTHLY\"}')\nvar when = AmzTime.now()\nvar headers: List[Header] = [\n    Header(\"host\", \"ce.us-east-1.amazonaws.com\"),\n    Header(\"x-amz-date\", when.amz_date),\n]\nvar signed = sign_request(\n    \"POST\", \"/\", List[QueryParam](), headers, sha256_hex(body),\n    access_key, secret_key, \"us-east-1\", \"ce\", when, normalize=True,\n)\n# send signed.authorization as the Authorization header\n```",
+ "modules": [
+  {
+   "path": "sigv4",
+   "summary": "`sigv4` — AWS Signature Version 4 for Mojo.",
+   "description": "`sigv4.crypto` is SHA-256, HMAC-SHA256 and hex in pure Mojo (ARMv8 SHA-2 and\nx86 SHA-NI backends chosen at compile time, scalar otherwise). `sigv4.signer`\nis the signing algorithm itself: canonical request, string to sign, signing\nkey ladder, the `Authorization` header and presigned query strings.\n\n```mojo\nfrom sigv4.signer import AmzTime, Header, QueryParam, sign_request\nfrom sigv4.crypto import sha256_hex\n\nvar body = String('{\"Granularity\":\"MONTHLY\"}')\nvar when = AmzTime.now()\nvar headers: List[Header] = [\n    Header(\"host\", \"ce.us-east-1.amazonaws.com\"),\n    Header(\"x-amz-date\", when.amz_date),\n]\nvar signed = sign_request(\n    \"POST\", \"/\", List[QueryParam](), headers, sha256_hex(body),\n    access_key, secret_key, \"us-east-1\", \"ce\", when, normalize=True,\n)\n# send signed.authorization as the Authorization header\n```"
+  },
+  {
+   "path": "sigv4.crypto",
+   "summary": "`sigv4.crypto` — SHA-256, HMAC-SHA256 and hex, in pure Mojo.",
+   "description": "AWS SigV4 is built entirely out of these two primitives, and nothing in the\nMojo ecosystem provides either: hashes.mojo covers the *non-cryptographic*\nhashes Iceberg needs for partition transforms (murmur3, xxhash, CRC32), and no\nconda-resolvable package offers SHA-2. Rather than pull OpenSSL in through a\nsecond FFI shim — libcurl already links it, but its EVP surface is a moving\ntarget across conda builds — this module implements FIPS 180-4 and RFC 2104\ndirectly.\n\nSigV4 hashes the *whole* payload of every signed PUT, so this is not a\nnegligible cost: a purely scalar compression function caps a multipart upload\nat the speed of the hash. The block loop therefore has three backends, chosen\nat compile time by `_BACKEND`:\n\n* `armv8-crypto` — the ARMv8 SHA-2 extension (`sha256h`/`sha256h2`/`sha256su0`\n  /`sha256su1`), which every Apple Silicon and every server aarch64 part has.\n* `x86-sha-ni`   — Intel SHA extensions (`sha256rnds2`/`sha256msg1`\n  /`sha256msg2`), present on AMD Zen and on Intel from Goldmont/Ice Lake\n  client onwards, but *not* on Ice Lake / Sapphire Rapids Xeons.\n* `scalar`       — portable FIPS 180-4, fully unrolled with a 16-word rolling\n  schedule so the whole working set stays in registers.\n\nThe choice is a `comptime` query of the *target's* CPU features, and `mojo`\ncompiles for the host CPU unless told otherwise, so on a normal build (pixi\nsource dependency, `pixi run`, CI) the compile-time answer is the run-time\ntruth. A binary deliberately cross-built with `--target-cpu` for a CPU it will\nnot run on is the one case that would fault, and that is the same contract as\nevery other `-march=native` build.\n\nIf a general-purpose home ever appears, this belongs in hashes.mojo.",
+   "aliases": [
+    {
+     "name": "SHA256_DIGEST_SIZE",
+     "value": "32"
+    },
+    {
+     "name": "SHA256_BLOCK_SIZE",
+     "value": "64"
+    },
+    {
+     "name": "AT_HWCAP",
+     "value": "16"
+    },
+    {
+     "name": "HWCAP_SHA2",
+     "value": "64"
+    }
+   ],
+   "structs": [
+    {
+     "name": "Sha256",
+     "signature": "struct Sha256",
+     "summary": "Streaming FIPS 180-4 SHA-256.",
+     "description": "Streaming rather than one-shot because a SigV4 `PUT` has to hash the whole\npayload, which for a data file is larger than anything worth copying into\none contiguous buffer just to hash it.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "update",
+       "overloads": [
+        {
+         "signature": "def update(mut self, data: Span[UInt8])"
+        }
+       ]
+      },
+      {
+       "name": "digest",
+       "overloads": [
+        {
+         "signature": "def digest(self) -> List[UInt8]",
+         "summary": "The digest of everything fed so far. Does not consume `self`, so a caller can keep hashing afterwards."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "sha256_backend",
+     "overloads": [
+      {
+       "signature": "def sha256_backend() -> String",
+       "summary": "Which compression backend this build is using: `armv8-crypto`, `armv8-crypto (asm)`, `x86-sha-ni` or `scalar`. Benchmarks and tests print it so a CI log says which path it actually exercised."
+      }
+     ]
+    },
+    {
+     "name": "sha256_target_features",
+     "overloads": [
+      {
+       "signature": "def sha256_target_features() -> String",
+       "summary": "The CPU features this build was compiled against, as the backend choice saw them. A `scalar` backend on hardware that plainly has the extension means `mojo` did not resolve the host CPU — this is the line that says so."
+      }
+     ]
+    },
+    {
+     "name": "sha256_scalar",
+     "overloads": [
+      {
+       "signature": "def sha256_scalar(data: Span[UInt8]) -> List[UInt8]",
+       "summary": "SHA-256 forced through the portable backend, whatever `_BACKEND` is.",
+       "description": "Exists so the test suite can cross-check the hardware path against the\nreference implementation on the very machine that runs it — the two are\nentirely separate code, and the FIPS vectors alone would not catch a\nschedule bug that only shows up past the first block."
+      }
+     ]
+    },
+    {
+     "name": "sha256",
+     "overloads": [
+      {
+       "signature": "def sha256(data: Span[UInt8]) -> List[UInt8]"
+      }
+     ]
+    },
+    {
+     "name": "sha256_hex",
+     "overloads": [
+      {
+       "signature": "def sha256_hex(data: Span[UInt8]) -> String"
+      },
+      {
+       "signature": "def sha256_hex(s: String) -> String"
+      }
+     ]
+    },
+    {
+     "name": "hmac_sha256",
+     "overloads": [
+      {
+       "signature": "def hmac_sha256(key: Span[UInt8], msg: Span[UInt8]) -> List[UInt8]",
+       "summary": "RFC 2104 HMAC with SHA-256. Keys longer than the 64-byte block are hashed first; shorter keys are zero-padded."
+      },
+      {
+       "signature": "def hmac_sha256(key: Span[UInt8], msg: String) -> List[UInt8]"
+      }
+     ]
+    },
+    {
+     "name": "hmac_sha256_hex",
+     "overloads": [
+      {
+       "signature": "def hmac_sha256_hex(key: Span[UInt8], msg: String) -> String"
+      }
+     ]
+    },
+    {
+     "name": "to_hex",
+     "overloads": [
+      {
+       "signature": "def to_hex(data: Span[UInt8]) -> String",
+       "summary": "Lowercase hex — the case SigV4's canonical request requires."
+      }
+     ]
+    },
+    {
+     "name": "from_hex",
+     "overloads": [
+      {
+       "signature": "def from_hex(s: String) -> List[UInt8]"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "sigv4.signer",
+   "summary": "`sigv4.signer` — AWS Signature Version 4, header and query flavours.",
+   "description": "Pure string algebra over `sigv4.crypto`: given a method, a path, query\nparameters, headers and a payload hash it produces the canonical request, the\nstring to sign, and the signature. That shape is what makes it testable\nagainst the published `aws-sig-v4-test-suite` vectors without a network or an\nAWS endpoint anywhere in the picture.\n\nExtracted from objectstore.mojo, where the S3 client signs with an\n`Authorization` header and `presign_url` moves the same material into the\nquery string. The only change is the clock: objectstore read it through its\nlibcurl shim, this tin calls libc's `time` directly, so it needs no FFI shim.",
+   "aliases": [
+    {
+     "name": "ALGORITHM",
+     "value": "String(\"AWS4-HMAC-SHA256\")"
+    },
+    {
+     "name": "UNSIGNED_PAYLOAD",
+     "value": "String(\"UNSIGNED-PAYLOAD\")"
+    },
+    {
+     "name": "EMPTY_SHA256",
+     "value": "String(\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\")",
+     "summary": "SHA-256 of the empty string — the payload hash of every bodyless request."
+    }
+   ],
+   "structs": [
+    {
+     "name": "QueryParam",
+     "signature": "struct QueryParam",
+     "summary": "One query parameter, **unencoded**. Signing encodes it.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "name",
+       "type": "String"
+      },
+      {
+       "name": "value",
+       "type": "String"
+      }
+     ]
+    },
+    {
+     "name": "Header",
+     "signature": "struct Header",
+     "summary": "One `Name: Value` pair. Names are compared case-insensitively.",
+     "traits": [
+      "Copyable",
+      "Movable",
+      "Writable"
+     ],
+     "fields": [
+      {
+       "name": "name",
+       "type": "String"
+      },
+      {
+       "name": "value",
+       "type": "String"
+      }
+     ],
+     "functions": [
+      {
+       "name": "write_to",
+       "overloads": [
+        {
+         "signature": "def write_to(self, mut writer: T)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "AmzTime",
+     "signature": "struct AmzTime",
+     "summary": "A signing timestamp in the two forms SigV4 needs.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "amz_date",
+       "type": "String",
+       "summary": "`20150830T123600Z` — the `X-Amz-Date` header value."
+      },
+      {
+       "name": "date_stamp",
+       "type": "String",
+       "summary": "`20150830` — the date half of the credential scope."
+      }
+     ],
+     "functions": [
+      {
+       "name": "from_epoch",
+       "overloads": [
+        {
+         "signature": "def from_epoch(epoch: Int) -> Self",
+         "summary": "UTC calendar date from a Unix timestamp.",
+         "description": "Days-to-civil from Howard Hinnant's `chrono`-compatible algorithm: it\nshifts the era so that leap days land at the end, which makes the\nwhole conversion branch-free integer arithmetic. Mojo has no calendar\nlibrary, and re-deriving this is cheaper than another FFI call."
+        }
+       ]
+      },
+      {
+       "name": "now",
+       "overloads": [
+        {
+         "signature": "def now() -> Self"
+        }
+       ]
+      },
+      {
+       "name": "from_amz_date",
+       "overloads": [
+        {
+         "signature": "def from_amz_date(amz_date: String) -> Self",
+         "summary": "Reuses an `X-Amz-Date` value the caller already has (the test vectors, or a retried request that must keep its timestamp)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "SignedRequest",
+     "signature": "struct SignedRequest",
+     "summary": "Everything a signing pass produced, so tests can check each stage.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "canonical_request",
+       "type": "String"
+      },
+      {
+       "name": "string_to_sign",
+       "type": "String"
+      },
+      {
+       "name": "signature",
+       "type": "String"
+      },
+      {
+       "name": "signed_headers",
+       "type": "String"
+      },
+      {
+       "name": "authorization",
+       "type": "String"
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "url_encode",
+     "overloads": [
+      {
+       "signature": "def url_encode(s: String, encode_slash: Bool = True) -> String",
+       "summary": "RFC 3986 percent-encoding of everything outside the unreserved set.",
+       "description": "SigV4 needs both variants: path segments keep `/` literal, query keys and\nvalues do not (SigV4 §canonical query string)."
+      }
+     ]
+    },
+    {
+     "name": "epoch_now",
+     "overloads": [
+      {
+       "signature": "def epoch_now() -> Int",
+       "summary": "Seconds since the Unix epoch, from libc's `time(NULL)`.",
+       "description": "Mojo's `std.time` offers only a monotonic clock, and SigV4 needs a real\nUTC timestamp — AWS rejects requests more than 15 minutes out of skew."
+      }
+     ]
+    },
+    {
+     "name": "canonical_path",
+     "overloads": [
+      {
+       "signature": "def canonical_path(path: String, normalize: Bool = False) -> String",
+       "summary": "The canonical URI: each segment percent-encoded once, `/` left alone.",
+       "description": "`normalize` collapses `.`/`..` and duplicate slashes, which is what every\nAWS service except S3 wants. **S3 signs the un-normalized path** — an S3\nkey may legitimately contain a literal `..` segment — so the S3 client\nleaves this off."
+      }
+     ]
+    },
+    {
+     "name": "canonical_query",
+     "overloads": [
+      {
+       "signature": "def canonical_query(params: List[QueryParam]) -> String",
+       "summary": "Encoded `k=v` pairs sorted by encoded name, then encoded value."
+      }
+     ]
+    },
+    {
+     "name": "canonical_headers",
+     "overloads": [
+      {
+       "signature": "def canonical_headers(headers: List[Header]) -> Tuple[String, String]",
+       "summary": "Returns `(canonical header block, signed header list)`.",
+       "description": "Names are lowercased and sorted; repeated names are joined with commas in\nthe order they appeared, per the SigV4 spec."
+      }
+     ]
+    },
+    {
+     "name": "canonical_request",
+     "overloads": [
+      {
+       "signature": "def canonical_request(method: String, path: String, params: List[QueryParam], headers: List[Header], payload_hash: String, normalize: Bool = False) -> Tuple[String, String]",
+       "summary": "Returns `(canonical request, signed headers)`."
+      }
+     ]
+    },
+    {
+     "name": "credential_scope",
+     "overloads": [
+      {
+       "signature": "def credential_scope(date_stamp: String, region: String, service: String) -> String"
+      }
+     ]
+    },
+    {
+     "name": "string_to_sign",
+     "overloads": [
+      {
+       "signature": "def string_to_sign(amz_date: String, scope: String, canonical_req: String) -> String"
+      }
+     ]
+    },
+    {
+     "name": "signing_key",
+     "overloads": [
+      {
+       "signature": "def signing_key(secret_key: String, date_stamp: String, region: String, service: String) -> List[UInt8]",
+       "summary": "The four-step HMAC ladder: date, region, service, `aws4_request`."
+      }
+     ]
+    },
+    {
+     "name": "sign",
+     "overloads": [
+      {
+       "signature": "def sign(secret_key: String, date_stamp: String, region: String, service: String, to_sign: String) -> String"
+      }
+     ]
+    },
+    {
+     "name": "sign_request",
+     "overloads": [
+      {
+       "signature": "def sign_request(method: String, path: String, params: List[QueryParam], headers: List[Header], payload_hash: String, access_key: String, secret_key: String, region: String, service: String, when: AmzTime, normalize: Bool = False) -> SignedRequest",
+       "summary": "Header-flavoured SigV4.",
+       "description": "`headers` must already contain `host`, `x-amz-date` and, when a session\ntoken is in play, `x-amz-security-token`: which headers are signed is the\ncaller's decision, and S3 in particular insists that\n`x-amz-content-sha256` be among them."
+      }
+     ]
+    },
+    {
+     "name": "presign_query",
+     "overloads": [
+      {
+       "signature": "def presign_query(method: String, path: String, params: List[QueryParam], headers: List[Header], access_key: String, secret_key: String, session_token: String, region: String, service: String, when: AmzTime, expires_seconds: Int, normalize: Bool = False) -> String",
+       "summary": "Query-flavoured SigV4: returns the full canonical query string, `X-Amz-Signature` included.",
+       "description": "The payload hash for a presigned URL is `UNSIGNED-PAYLOAD`: the point of\npresigning is that whoever follows the URL never sees the credentials, so\nthey cannot be expected to hash a body the signer never had."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

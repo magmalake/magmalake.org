@@ -1,22 +1,157 @@
 {
  "tin": "xml",
- "version": null,
- "rev": "a2cb3e5380a724442a0d9cf635e8fa7c12d6cdf6",
+ "version": "0.2.0",
+ "rev": "307a191b067201bc21978f1b5ec9ba495a42724b",
  "package": "xml",
  "path": "src/xml",
- "mojo": "Mojo 1.2.0 (2016d0cd)",
- "summary": "xml — a small pure-Mojo XML parser.",
- "description": "`xml.reader.XmlReader` is a pull parser (start / end / text events, entity\ndecoding, CDATA, comments and DOCTYPE skipped). `xml.document.Document`\nbuilds a flat read-only tree on top of it and answers path queries, which is\nwhat reading an API response actually needs.",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`xml` — an XML 1.0 parser in pure Mojo.",
+ "description": "`xml.reader.XmlReader` is a pull parser (start, end and text events).\n`xml.document.Document` is a flat read-only tree that answers path queries,\nwhich is what reading an API response actually needs. Both check that the\ndocument is well-formed; neither validates it or reads anything outside it.",
  "modules": [
   {
    "path": "xml",
-   "summary": "xml — a small pure-Mojo XML parser.",
-   "description": "`xml.reader.XmlReader` is a pull parser (start / end / text events, entity\ndecoding, CDATA, comments and DOCTYPE skipped). `xml.document.Document`\nbuilds a flat read-only tree on top of it and answers path queries, which is\nwhat reading an API response actually needs."
+   "summary": "`xml` — an XML 1.0 parser in pure Mojo.",
+   "description": "`xml.reader.XmlReader` is a pull parser (start, end and text events).\n`xml.document.Document` is a flat read-only tree that answers path queries,\nwhich is what reading an API response actually needs. Both check that the\ndocument is well-formed; neither validates it or reads anything outside it."
+  },
+  {
+   "path": "xml.chars",
+   "summary": "`xml.chars` — the character classes of XML 1.0 and the input clean-up.",
+   "description": "`prepare` runs once over a document before parsing: it checks that the bytes\nare UTF-8 and that every character is one XML allows, and turns CR and CR LF\ninto LF. The parser after it can work on bytes without checking again.",
+   "aliases": [
+    {
+     "name": "Bytes",
+     "value": "ImmPointer[UInt8, ImmUnsafeUntrackedOrigin]"
+    }
+   ],
+   "functions": [
+    {
+     "name": "untracked",
+     "overloads": [
+      {
+       "signature": "def untracked(p: ImmPointer[UInt8]) -> Bytes",
+       "summary": "`p` with a lifetime the caller answers for."
+      }
+     ]
+    },
+    {
+     "name": "is_space",
+     "overloads": [
+      {
+       "signature": "def is_space(c: UInt8) -> Bool"
+      }
+     ]
+    },
+    {
+     "name": "ascii_name_class",
+     "overloads": [
+      {
+       "signature": "def ascii_name_class(c: UInt8) -> UInt8"
+      }
+     ]
+    },
+    {
+     "name": "is_name_start",
+     "overloads": [
+      {
+       "signature": "def is_name_start(cp: Int) -> Bool",
+       "summary": "`NameStartChar`, for a character outside ASCII."
+      }
+     ]
+    },
+    {
+     "name": "is_name_char",
+     "overloads": [
+      {
+       "signature": "def is_name_char(cp: Int) -> Bool",
+       "summary": "`NameChar`, for a character outside ASCII."
+      }
+     ]
+    },
+    {
+     "name": "is_char",
+     "overloads": [
+      {
+       "signature": "def is_char(cp: Int) -> Bool",
+       "summary": "`Char`: what may appear in a document at all."
+      }
+     ]
+    },
+    {
+     "name": "decode_utf8",
+     "overloads": [
+      {
+       "signature": "def decode_utf8(p: Bytes, pos: Int, n: Int) -> Tuple[Int, Int]",
+       "summary": "The code point at `pos` and its length in bytes; length 0 if the bytes are not UTF-8."
+      }
+     ]
+    },
+    {
+     "name": "append_utf8",
+     "overloads": [
+      {
+       "signature": "def append_utf8(mut out: List[UInt8], cp: Int)"
+      }
+     ]
+    },
+    {
+     "name": "append_bytes",
+     "overloads": [
+      {
+       "signature": "def append_bytes(mut out: List[UInt8], p: Bytes, n: Int)"
+      }
+     ]
+    },
+    {
+     "name": "find_any",
+     "overloads": [
+      {
+       "signature": "def find_any[a: UInt8, b: UInt8, c: UInt8, d: UInt8](p: Bytes, start: Int, n: Int) -> Int",
+       "summary": "The first of four bytes at or after `start`, or `n`."
+      }
+     ]
+    },
+    {
+     "name": "find_value_end",
+     "overloads": [
+      {
+       "signature": "def find_value_end(p: Bytes, start: Int, n: Int, q: UInt8) -> Int",
+       "summary": "The first quote `q`, or byte that needs work in an attribute value (`&`, `<`, white space but the space), at or after `start`, or `n`."
+      }
+     ]
+    },
+    {
+     "name": "place",
+     "overloads": [
+      {
+       "signature": "def place(p: Bytes, pos: Int) -> String",
+       "summary": "`line 3, column 7`, both from 1, the column in bytes."
+      }
+     ]
+    },
+    {
+     "name": "prepare",
+     "overloads": [
+      {
+       "signature": "def prepare(src: Span[UInt8]) -> List[UInt8]",
+       "summary": "`src` checked, with line ends as LF and no byte order mark."
+      }
+     ]
+    },
+    {
+     "name": "to_utf8",
+     "overloads": [
+      {
+       "signature": "def to_utf8(src: Span[UInt8]) -> List[UInt8]",
+       "summary": "Decodes a document's bytes: UTF-8, UTF-16, ISO-8859-1 or US-ASCII, told by the byte order mark or the XML declaration."
+      }
+     ]
+    }
+   ]
   },
   {
    "path": "xml.document",
-   "summary": "`xml.document` — a small read-only tree built from `XmlReader` events.",
-   "description": "API responses are small and are read by *path*: \"every\n`reservationSet/item/instancesSet/item`, and under each its `instanceType`\".\nThat is awkward over a pull parser and natural over a tree, so `Document`\nbuilds one — but flat, as parallel arrays indexed by node id, rather than as\nrecursive structs. A node is an element; its text is the concatenation of\nits direct text children (whitespace-only runs between child elements are\ndropped), which is the only text model an API response needs.\n\n```mojo\nvar doc = Document.parse(body)\nfor item in doc.find_all(doc.root(), \"reservationSet/item/instancesSet/item\"):\n    print(doc.child_text(item, \"instanceId\"), doc.find_text(item, \"instanceState/name\"))\n```\n\nPath segments match the *local* name, so a namespace prefix on the document\nside never has to be spelled out. `*` matches any element.",
+   "summary": "`xml.document` — a small read-only tree.",
+   "description": "API responses are read by *path*: \"every\n`reservationSet/item/instancesSet/item`, and under each its `instanceType`\".\nThat is awkward over a pull parser and natural over a tree, so `Document`\nbuilds one — but flat, as an array of nodes that refer to each other and to\nthe document by number, rather than as recursive structs. Names, attributes\nand text stay where they are in the document until asked for.\n\nA node is an element. Its text is that of its direct text children, joined.\nAn element that has child elements and otherwise only white space, which is\nhow documents are indented, has no text.\n\n```mojo\nvar doc = Document.parse(body)\nfor item in doc.find_all(doc.root(), \"reservationSet/item/instancesSet/item\"):\n    print(doc.child_text(item, \"instanceId\"), doc.find_text(item, \"instanceState/name\"))\n```\n\nPath segments match the *local* name, so a namespace prefix on the document\nside never has to be spelled out. `*` matches any element.",
    "aliases": [
     {
      "name": "NO_NODE",
@@ -36,7 +171,7 @@
        "name": "__init__",
        "overloads": [
         {
-         "signature": "def __init__(out self)"
+         "signature": "def __init__(out self, var scan: Scanner)"
         }
        ]
       },
@@ -45,7 +180,11 @@
        "overloads": [
         {
          "signature": "def parse(doc: String) -> Self",
-         "summary": "Parses a whole document. Raises on malformed XML or no root."
+         "summary": "Parses a whole document. Raises on malformed XML."
+        },
+        {
+         "signature": "def parse(*, data: Span[UInt8]) -> Self",
+         "summary": "Parses a document's bytes: UTF-8, UTF-16, ISO-8859-1 or US-ASCII, by the byte order mark or the XML declaration."
         }
        ]
       },
@@ -97,6 +236,14 @@
        "overloads": [
         {
          "signature": "def attr(self, node: Int, name: String, default: String = \"\") -> String"
+        }
+       ]
+      },
+      {
+       "name": "has_attr",
+       "overloads": [
+        {
+         "signature": "def has_attr(self, node: Int, name: String) -> Bool"
         }
        ]
       },
@@ -159,25 +306,7 @@
   {
    "path": "xml.reader",
    "summary": "`xml.reader` — a pull parser over an in-memory XML document.",
-   "description": "`XmlReader.next()` hands back one `XmlEvent` at a time: a start tag (with its\nattributes), an end tag, a run of text, or end of input. Self-closing tags\nproduce a start *and* an end event, so a consumer never has to special-case\n`<a/>`. Comments, processing instructions, the XML declaration and DOCTYPE are\nskipped; CDATA sections come back as text, verbatim.\n\nEntity references are decoded in text and attribute values: the five\npredefined ones (`&lt;` `&gt;` `&amp;` `&quot;` `&apos;`) and numeric\ncharacter references (`&#65;`, `&#x41;`). Anything else is an error rather\nthan being passed through, because an API response carrying an undeclared\nentity is malformed and silently keeping `&foo;` would hide that.\n\nWhat this is not: a validating parser. It checks that tags nest and close\nwith matching names — the property every consumer relies on — and nothing\nabout DTDs or schemas. Namespaces are left as written (`ec2:item` stays\n`ec2:item`); `local_name` strips a prefix when a consumer wants to ignore it.",
-   "aliases": [
-    {
-     "name": "EVENT_START",
-     "value": "1"
-    },
-    {
-     "name": "EVENT_END",
-     "value": "2"
-    },
-    {
-     "name": "EVENT_TEXT",
-     "value": "3"
-    },
-    {
-     "name": "EVENT_EOF",
-     "value": "4"
-    }
-   ],
+   "description": "`XmlReader.next()` hands back one `XmlEvent` at a time: a start tag (with its\nattributes), an end tag, a run of text, a processing instruction, or end of\ninput. A self-closing tag produces a start *and* an end event, so a consumer\nnever has to special-case `<a/>`. CDATA sections come back as text; comments\nand the document type declaration are checked and skipped. Text can arrive in\nseveral events: around CDATA sections, comments and declared entities.\n\n`&name;` for an entity declared outside the document, which this parser\ndoesn't read, comes back as `EVENT_SKIPPED`; if it is in an attribute, the event\ncomes before the start tag, whose value lacks it. An entity that can't have\nbeen declared is an error.\n\nNames are left as written (`ec2:item` stays `ec2:item`); `local_name` strips\na prefix when a consumer wants to ignore it.",
    "structs": [
     {
      "name": "Attr",
@@ -209,22 +338,22 @@
       {
        "name": "kind",
        "type": "Int",
-       "summary": "One of `EVENT_START`, `EVENT_END`, `EVENT_TEXT`, `EVENT_EOF`."
+       "summary": "One of the `EVENT_` constants."
       },
       {
        "name": "name",
        "type": "String",
-       "summary": "The tag name for start and end events; empty otherwise."
+       "summary": "The tag name for start and end events, the target of a processing instruction, the name of a skipped entity; empty otherwise."
       },
       {
        "name": "text",
        "type": "String",
-       "summary": "The decoded text for text events; empty otherwise."
+       "summary": "The decoded text for text events, the data of a processing instruction; empty otherwise."
       },
       {
        "name": "attrs",
        "type": "List[Attr]",
-       "summary": "The attributes of a start tag, in document order."
+       "summary": "The attributes of a start tag, in document order, then those the document type declaration gives a default."
       }
      ]
     },
@@ -232,7 +361,7 @@
      "name": "XmlReader",
      "signature": "struct XmlReader",
      "summary": "Pull parser over a document held in memory.",
-     "description": "The reader owns a copy of the bytes, so the source string may go away.\nCall `next()` until it returns an `EVENT_EOF` event; a malformed document\nraises with the byte offset where parsing stopped.",
+     "description": "The reader owns a copy of the bytes, so the source may go away. Call\n`next()` until it returns an `EVENT_EOF` event; a malformed document\nraises with the line and column where parsing stopped.",
      "traits": [
       "Movable"
      ],
@@ -241,7 +370,12 @@
        "name": "__init__",
        "overloads": [
         {
-         "signature": "def __init__(out self, doc: String)"
+         "signature": "def __init__(out self, doc: String)",
+         "summary": "Reads a string, which is UTF-8 whatever its XML declaration says."
+        },
+        {
+         "signature": "def __init__(out self, *, data: Span[UInt8])",
+         "summary": "Reads a file's or a response's bytes: UTF-8, UTF-16, ISO-8859-1 or US-ASCII, by the byte order mark or the XML declaration."
         }
        ]
       },
@@ -283,13 +417,157 @@
        "summary": "`ec2:item` → `item`; a name without a prefix is returned unchanged."
       }
      ]
+    }
+   ]
+  },
+  {
+   "path": "xml.scanner",
+   "summary": "`xml.scanner` — the parser itself, behind `XmlReader` and `Document`.",
+   "description": "`Scanner.advance()` moves to the next event and leaves it in the scanner's\nfields as `Piece`s: positions in the document, so that a name, a value or a\nrun of text costs nothing until somebody asks for a `String`. Bytes that are\nnot in the document as such (decoded references, entity text) go to `extra`,\nand positions past the document's end refer to it.\n\nIt is a non-validating XML 1.0 (fifth edition) processor that reads no\nexternal entities. It enforces every well-formedness rule of the document\nentity, the internal DTD subset included, and does what the specification\nasks of such a processor with the declarations there: internal entities are\nexpanded, attribute defaults are filled in and attribute values normalised.",
+   "aliases": [
+    {
+     "name": "EVENT_START",
+     "value": "1"
     },
     {
-     "name": "decode_entities",
-     "overloads": [
+     "name": "EVENT_END",
+     "value": "2"
+    },
+    {
+     "name": "EVENT_TEXT",
+     "value": "3"
+    },
+    {
+     "name": "EVENT_EOF",
+     "value": "4"
+    },
+    {
+     "name": "EVENT_PI",
+     "value": "5"
+    },
+    {
+     "name": "EVENT_SKIPPED",
+     "value": "6"
+    }
+   ],
+   "structs": [
+    {
+     "name": "Piece",
+     "signature": "struct Piece",
+     "summary": "`len` bytes at `at`, in the document or, past its end, in `extra`.",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable",
+      "RegisterPassable",
+      "TrivialRegisterPassable"
+     ],
+     "fields": [
       {
-       "signature": "def decode_entities(raw: Span[UInt8]) -> String",
-       "summary": "Decodes the predefined and numeric entity references in `raw`."
+       "name": "at",
+       "type": "Int"
+      },
+      {
+       "name": "len",
+       "type": "Int"
+      }
+     ]
+    },
+    {
+     "name": "AttrPiece",
+     "signature": "struct AttrPiece",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable",
+      "RegisterPassable",
+      "TrivialRegisterPassable"
+     ],
+     "fields": [
+      {
+       "name": "name",
+       "type": "Piece"
+      },
+      {
+       "name": "value",
+       "type": "Piece"
+      }
+     ]
+    },
+    {
+     "name": "Scanner",
+     "signature": "struct Scanner",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "src",
+       "type": "List[UInt8]"
+      },
+      {
+       "name": "extra",
+       "type": "List[UInt8]"
+      },
+      {
+       "name": "kind",
+       "type": "Int"
+      },
+      {
+       "name": "name",
+       "type": "Piece"
+      },
+      {
+       "name": "text",
+       "type": "Piece"
+      },
+      {
+       "name": "attrs",
+       "type": "List[AttrPiece]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var src: List[UInt8])",
+         "summary": "`src` is what `prepare` returned."
+        }
+       ]
+      },
+      {
+       "name": "pointer",
+       "overloads": [
+        {
+         "signature": "def pointer(self, piece: Piece) -> Bytes"
+        }
+       ]
+      },
+      {
+       "name": "string",
+       "overloads": [
+        {
+         "signature": "def string(self, piece: Piece) -> String"
+        }
+       ]
+      },
+      {
+       "name": "depth",
+       "overloads": [
+        {
+         "signature": "def depth(self) -> Int"
+        }
+       ]
+      },
+      {
+       "name": "advance",
+       "overloads": [
+        {
+         "signature": "def advance(mut self)",
+         "summary": "Moves to the next event."
+        }
+       ]
       }
      ]
     }
