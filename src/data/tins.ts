@@ -478,7 +478,9 @@ export const tins: Tin[] = [
     short: "durable execution",
     pkg: "restate-mojo",
     repo: "https://github.com/magmalake/restate.mojo",
-    version: "0.4.1",
+    version: "0.6.0",
+    mojo: "1.3.0",
+    forge: { pkg: "restate", version: "0.6.0", mojo: "1.3.0" },
     tier: "execution",
     what:
       "Durable execution in Mojo, via Restate. A Rust shim embeds the official Restate SDK — Rust owns the HTTP/2 endpoint, the event loop and the journal — while your handlers are Mojo, driven by a synchronous loop where every durable operation crosses one C-ABI call.",
@@ -486,7 +488,7 @@ export const tins: Tin[] = [
       "Two end-to-end suites against a real restate-server booted per run, on macOS and Linux",
     bullets: [
       "State, sleep, run and awakeables from handle_* functions App.run finds by name",
-      "app.serve(num_workers) runs that loop on N threads via threads-mojo's WorkerPool",
+      "app.serve(num_workers) runs that loop on N threads, on the threads package's TypedPool",
       "Self-calls need two or more workers: one worker has no second thread to run the callee",
       "Payloads are raw bytes — parse and serialize in your handler",
     ],

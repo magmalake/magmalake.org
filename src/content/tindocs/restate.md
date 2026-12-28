@@ -1,10 +1,10 @@
 ---
-checked: 0.4.1
+checked: 0.6.0
 ---
 
 ## What it's for
 
-restate gives Mojo durable execution through [Restate](https://restate.dev): handlers whose state, timers, calls and side effects are journaled, so a retry replays the finished steps instead of running them again. A Rust shim embeds the official Restate SDK, which owns the HTTP/2 endpoint and the journal; your handlers are plain Mojo functions served on a pool of [threads](/s/threads). It stands apart from the data path: no other package depends on it.
+restate gives Mojo durable execution through [Restate](https://restate.dev): handlers whose state, timers, calls and side effects are journaled, so a retry replays the finished steps instead of running them again. This is an unofficial binding: a Rust shim embeds the official Restate SDK, which owns the HTTP/2 endpoint and the journal; your handlers are plain Mojo functions served on a pool of [threads](/s/threads). It stands apart from the data path: no other package depends on it.
 
 ## Install
 
@@ -14,7 +14,7 @@ In a new project:
 restate
 ```
 
-The first install compiles the shim (`restate-sdk` and tokio) with conda-forge's Rust, which takes a few minutes. Your program needs a Restate server to register with: `npx @restatedev/restate-server` runs one, and `npx @restatedev/restate deployments register http://localhost:9080` points it at your endpoint.
+The Rust library that embeds the Restate SDK is in the package, so nothing is compiled when you install. Your program needs a Restate server to register with: `npx @restatedev/restate-server` runs one, and `npx @restatedev/restate deployments register http://localhost:9080` points it at your endpoint.
 
 ## Quick start
 
@@ -78,11 +78,11 @@ Everything is exported from `restate`.
 - A handler must end its invocation with `complete`, `fail` or a raise. A raise is caught: the invocation is abandoned, Restate delivers it again, and the error is printed unless it's a suspension (`is_suspended(e)`).
 - Code between durable operations has to be deterministic, because a retry replays the journal and re-runs your handler. Put time, randomness and I/O inside `step`. Every `run_enter` that returns None must be closed by exactly one `run_exit` or `run_fail`, or every later attempt raises a protocol error.
 - Use at least 2 workers if a handler `call`s another handler in the same process: with `num_workers=1` that deadlocks. The default, 0, means one per core. A Virtual Object already runs one invocation per key at a time; workers add concurrency across keys.
-- Payloads are raw bytes: a JSON `"x"` arrives with its quotes, so parse and serialize in the handler.
+- Payloads are raw bytes: a JSON `"x"` arrives with its quotes, so parse and serialize in the handler. The `String` forms read them as UTF-8, and bytes that aren't valid UTF-8 become U+FFFD; use the `_bytes` forms for binary.
 - `ctx[]` is shared by every worker at once; fields that several handlers change have to be atomics.
 - The shim is loaded from `$CONDA_PREFIX/lib`, so run your program with `pixi run`. Errors from the shim raise as `restate <operation> failed: <message>` or `restate terminal error in <operation>: <message>`.
 - Workflow mode works but has no end-to-end test yet.
 
 ## Tests
 
-`pixi run it` and `pixi run it-served` each start a throwaway `restate-server` through `npx`, register an example endpoint and check it over HTTP. `it` covers state, sleep, journaled steps and awakeables. `it-served` covers self-calls with 4 workers, invocations overlapping, and `stop()` from inside a handler; it also shows that the self-call still deadlocks with 1 worker. Ports can be changed with `RESTATE_IT_INGRESS`, `RESTATE_IT_ADMIN`, `RESTATE_IT_NODE` and `RESTATE_IT_ENDPOINT`. CI runs both on macOS and Linux with Mojo 1.2.0 and Node 22.
+`pixi run it` and `pixi run it-served` each start a throwaway `restate-server` through `npx`, register an example endpoint and check it over HTTP. `it` covers state, sleep, journaled steps and awakeables. `it-served` covers self-calls with 4 workers, invocations overlapping, and `stop()` from inside a handler; it also shows that the self-call still deadlocks with 1 worker. Ports can be changed with `RESTATE_IT_INGRESS`, `RESTATE_IT_ADMIN`, `RESTATE_IT_NODE` and `RESTATE_IT_ENDPOINT`. CI runs both on Linux for every change and on macOS nightly, with Mojo 1.3.0 and Node 22.
