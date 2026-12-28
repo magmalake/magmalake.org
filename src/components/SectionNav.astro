@@ -11,7 +11,7 @@ export interface Props {
   home: string;
   links: { href: string; label: string }[];
   repo: string;
-  /** The tin its search is scoped to, at /search?tin=<slug>. */
+  /** The tin its search is scoped to, at /search?package=<slug>. */
   tin?: string;
 }
 const { name, home, links, repo, tin } = Astro.props;
@@ -40,7 +40,7 @@ const current = (href: string) =>
       <a class="snav__link snav__link--ext" href={repo} rel="noopener">GitHub ↗</a>
       {
         tin && (
-          <a class="snav__link snav__search" href={`/search?tin=${tin}`} aria-label={`Search ${name}`} title={`Search ${name}`}>
+          <a class="snav__link snav__search" href={`/search?package=${tin}`} aria-label={`Search ${name}`} title={`Search ${name}`}>
             <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none"
                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
               <circle cx="8.6" cy="8.6" r="5.4" />

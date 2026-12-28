@@ -4,17 +4,14 @@ checked: 0.4.5
 
 ## What it's for
 
-zstd is Zstandard (RFC 8878) in pure Mojo: no C library, and a binary that uses it needs nothing at run time. Zstandard is Iceberg's default Parquet codec and also an Avro and Puffin codec, so [parquet](/s/parquet), [avro](/s/avro) and [iceberg](/s/iceberg) use it. The codec is vendored from [mojo-zstd](https://github.com/amarbaro/mojo-libs), a port of libzstd's algorithms; the API is this tin's own. Before 0.3.0 it was a binding to libzstd, with the same API.
+zstd is Zstandard (RFC 8878) in pure Mojo: no C library, and a binary that uses it needs nothing at run time. Zstandard is Iceberg's default Parquet codec and also an Avro and Puffin codec, so [parquet](/s/parquet), [avro](/s/avro) and [iceberg](/s/iceberg) use it. The codec is vendored from [mojo-zstd](https://github.com/amarbaro/mojo-libs), a port of libzstd's algorithms; the API is this package's own. Before 0.3.0 it was a binding to libzstd, with the same API.
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add zstd-mojo       # no other tins, no C library
+```install
+zstd
 ```
 
 ## Quick start

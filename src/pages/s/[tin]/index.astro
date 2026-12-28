@@ -6,7 +6,6 @@
  */
 import TinPage from "../../../components/TinPage.astro";
 import CodeBlock from "../../../components/CodeBlock.astro";
-import CodeTabs from "../../../components/CodeTabs.astro";
 import UpstreamList from "../../../components/UpstreamList.astro";
 import {
   tins,
@@ -17,12 +16,11 @@ import {
   slugOf,
   pageOf,
   readmeOf,
-  installOf,
   type Tin,
 } from "../../../data/tins";
 import { pagedTins } from "../../../data/tinpages";
 import { upstreamFor } from "../../../data/upstream";
-import { installTabs, forgeAddOf, forgeNote, MOJOSHELF_INSTALL } from "../../../data/install";
+import { installOf } from "../../../data/install";
 
 export function getStaticPaths() {
   return pagedTins().map((t) => ({ params: { tin: slugOf(t) }, props: { tin: t } }));
@@ -34,48 +32,32 @@ interface Props {
 const { tin } = Astro.props;
 const slug = slugOf(tin);
 const status = statusOf(tin);
+const install = installOf(tin);
 const issues = upstreamFor(slug);
 const siblings = tins.filter((t) => t.tier === tin.tier && t !== tin);
 // Its first sentence; an initial ("Ehsan M. Kermani") doesn't end one.
 const first = tin.what.split(/(?<=[a-z]{2}|\))\.\s/)[0].replace(/\.$/, "");
-const description = `${tin.name}, a magmalake tin: ${first}.`;
+const description = `${tin.name}, a magmalake package: ${first}.`;
 ---
 
 <TinPage tin={tin} description={description}>
   <section class="section section--alt section--flush">
     <div class="wrap wrap--wide">
-      <p class="eyebrow"><a href="/tins">Tins</a> · {TIER_LABEL[tin.tier]}</p>
+      <p class="eyebrow"><a href="/packages">Packages</a> · {TIER_LABEL[tin.tier]}</p>
       <h1 class="section-title tp__name">{tin.name}</h1>
       <p class="lede">{tin.what}</p>
 
       <div class="tp__facts">
-        <div class:list={["tp__fact", "tp__fact--install", status === "shelf" && "tp__fact--tabs"]}>
+        <div class="tp__fact tp__fact--install">
           <span class="tp__label">Install</span>
-          {
-            status === "shelf" ? (
-              <CodeTabs tabs={installTabs("install", installOf(tin))} label="Install" copy />
-            ) : status === "forge" && tin.forge ? (
-              <>
-                <CodeBlock code={forgeAddOf(tin.forge).join("\n")} label="shell" />
-                <p class="tp__plain" set:html={forgeNote(tin.forge)} />
-              </>
-            ) : (
-              <>
-                <p class="tp__plain">
-                  Not on <a href={MOJOSHELF_INSTALL} rel="noopener">mojoshelf</a> yet: build it
-                  from its repository.
-                </p>
-                <CodeBlock code={`git clone ${tin.repo}`} label="shell" />
-              </>
-            )
-          }
+          <CodeBlock code={install.code} label="shell" />
+          <p class="tp__plain" set:html={install.note} />
         </div>
         <div class="tp__fact">
           <span class="tp__label">Version</span>
           <p class="tp__plain">
             <code>{latestOf(tin)}</code>
-            {tin.forge ? " on Mojo Forge" : status === "shelf" ? " on mojoshelf" : `, ${STATUS_LABEL[status]}`}
-            {status === "shelf" && tin.forge && tin.forge.version !== tin.version && <>, <code>{tin.version}</code> on mojoshelf</>}
+            {tin.forge ? " on Mojo Forge" : `, ${STATUS_LABEL[status]}`}
           </p>
         </div>
         <div class="tp__fact">
@@ -128,7 +110,7 @@ const description = `${tin.name}, a magmalake tin: ${first}.`;
       <p class="eyebrow">Also in {TIER_LABEL[tin.tier]}</p>
       <ul class="tp__siblings">
         {siblings.map((t) => <li><a href={pageOf(t)}>{t.name}</a> <span>{t.short}</span></li>)}
-        <li><a href="/tins">Every tin</a></li>
+        <li><a href="/packages">Every package</a></li>
       </ul>
     </div>
   </section>

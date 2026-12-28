@@ -116,7 +116,7 @@ would not survive that, while one that swaps files will.
 
 ## What it costs a consumer
 
-Nothing, if they take the published tin: it ships precompiled, and the choice was
+Nothing, if they take the published package: it ships precompiled, and the choice was
 made when it was built.
 
 Consumers building from **source paths** add one directory to their include list

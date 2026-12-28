@@ -8,16 +8,13 @@ objectstore is where magmalake's bytes come from and go to. One `FileIOResolver`
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add objectstore-mojo   # 0.7.3, which uses libcurl through a C shim
+```install
+objectstore
 ```
 
-This page describes 0.8.2, which is on Mojo Forge. Its HTTP client is [evloop](/s/evloop)'s, with TLS from conda-forge's OpenSSL 3; there is no C to build. mojoshelf still has 0.7.3. OpenSSL is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
+Its HTTP client is [evloop](/s/evloop)'s, with TLS from conda-forge's OpenSSL 3; there is no C to build. OpenSSL is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
 
 ## Quick start
 

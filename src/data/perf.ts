@@ -398,7 +398,7 @@ export const highlights: Group = {
   id: "highlights",
   title: "Highlights",
   blurb:
-    "The strongest numbers and the clearest losses. Every row links to the tin it belongs to, where the rest of its table is.",
+    "The strongest numbers and the clearest losses. Every row links to the package it belongs to, where the rest of its table is.",
   rows: [
     ...perfGroups.flatMap((g) => g.rows.filter((r) => r.highlight)),
   ],
@@ -406,7 +406,7 @@ export const highlights: Group = {
 
 /** /performance: its lede. */
 export const perfIntro = [
-  "Most of the rows on this site were measured on one machine, an Apple M4 with ten cores, four of them performance, with nothing else building on it. Same files, and every row reproducible from its own repository. The few below say the most, in both directions: magmalake beats pyarrow on flat columnar Parquet reads, on one core and on four; it loses on nested and mixed data; and an Iceberg scan is still behind pyarrow at matched thread counts. Each tin's page has the rest of its table.",
+  "Most of the rows on this site were measured on one machine, an Apple M4 with ten cores, four of them performance, with nothing else building on it. Same files, and every row reproducible from its own repository. The few below say the most, in both directions: magmalake beats pyarrow on flat columnar Parquet reads, on one core and on four; it loses on nested and mixed data; and an Iceberg scan is still behind pyarrow at matched thread counts. Each package's page has the rest of its table.",
 ];
 
 /** /performance: how the numbers were taken. May hold markup. */
@@ -427,7 +427,7 @@ export const perfHistory = {
 /** /performance: reproducing a row. May hold markup. */
 export const perfReproduce = {
   before:
-    'Every tin carries its own benchmarks and runs them through the same harness, <a href="https://github.com/magmalake/bench.mojo" rel="noopener">bench.mojo</a>. Clone the repo a row belongs to and run:',
+    'Every package carries its own benchmarks and runs them through the same harness, <a href="https://github.com/magmalake/bench.mojo" rel="noopener">bench.mojo</a>. Clone the repo a row belongs to and run:',
   commands: `git clone https://github.com/magmalake/parquet.mojo
 cd parquet.mojo
 
@@ -436,7 +436,7 @@ pixi run -e bench bench -- --json          # every repetition, machine-readable
 pixi run -e bench bench -- --list          # what this repo measures
 pixi run -e bench bench -- --only bench_read_wide`,
   after: [
-    "The <code>bench</code> environment is stable Mojo 1.2.0: a precompiled Mojo package is stamped with the compiler version that built it, and every tin builds with 1.2.0. The libraries themselves test on stable and nightly.",
+    "The <code>bench</code> environment is stable Mojo 1.2.0: a precompiled Mojo package is stamped with the compiler version that built it, and every package builds with 1.2.0. The libraries themselves test on stable and nightly.",
     "One caveat on reproducing the numbers exactly: the worker ladders contend with each other if you run them together, so take them one at a time: <code>--only bench_read_wide_w4</code>.",
     "A few benchmarks need a fixture that is generated rather than committed — parquet wants <code>python tools/bench_pyarrow.py --make</code> first, iceberg builds a warehouse, objectstore needs MinIO. Each repo's README says which, and the bench stops with instructions rather than measuring the wrong thing. Expect your absolute numbers to differ from an M4; the ratios are what travel.",
   ],

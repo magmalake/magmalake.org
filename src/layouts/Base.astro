@@ -35,7 +35,7 @@ const indexed = !unindexed(Astro.url.pathname);
     <link rel="canonical" href={canonical.href} />
     {indexed && <meta data-pagefind-meta="title[content]" content={title} />}
     {indexed && <meta data-pagefind-filter="section[content]" content={scope.section} />}
-    {indexed && scope.tin && <meta data-pagefind-filter="tin[content]" content={scope.tin} />}
+    {indexed && scope.tin && <meta data-pagefind-filter="package[content]" content={scope.tin} />}
     <meta name="generator" content={Astro.generator} />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fbf9f7" media="(prefers-color-scheme: light)" />

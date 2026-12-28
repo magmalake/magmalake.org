@@ -8,13 +8,10 @@ arrow-mlake holds Arrow data in Mojo and moves it in and out: to another library
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add arrow-mlake-mojo     # brings memory-region-mojo
+```install
+arrow-mlake
 ```
 
 ## Quick start

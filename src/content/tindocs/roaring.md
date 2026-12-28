@@ -8,13 +8,10 @@ roaring is compressed sets of integers: 32- and 64-bit Roaring bitmaps, with the
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add roaring-mojo    # no other tins
+```install
+roaring
 ```
 
 ## Quick start

@@ -4,12 +4,12 @@ checked: 0.16.4
 
 ## What it is
 
-flare_mlake is a packaged build of [flare](https://github.com/ehsanmok/flare) by Ehsan M. Kermani: TCP, UDP, TLS, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, WebSocket and gRPC for Mojo, with its own reactor. magmalake republishes it only because flare isn't on a conda channel pixi can resolve. [k8s](/s/k8s) uses it for HTTPS with client certificates. Essentially all of the code is upstream's, and the module is still imported as `flare`. Star it and file issues upstream.
+flare_mlake is a packaged build of [flare](https://github.com/ehsanmok/flare) by Ehsan M. Kermani: TCP, UDP, TLS, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, WebSocket and gRPC for Mojo, with its own reactor. magmalake republished it before flare was on Mojo Forge. It is there now, as `flare`, so use upstream's package in a new project. [k8s](/s/k8s) uses it for HTTPS with client certificates. Essentially all of the code is upstream's, and the module is still imported as `flare`. Star it and file issues upstream.
 
 ## Install
 
-```sh
-pixi shelf add flare_mlake     # brings json_mlake, threads-mojo; OpenSSL, zlib, brotli from conda-forge
+```install
+flare_mlake
 ```
 
 Then `from flare.http import HttpClient` and the rest, as upstream documents. The package ships its TLS, zlib and brotli shims prebuilt in the environment's `lib/`.
@@ -28,7 +28,7 @@ Seven small source deltas, each worth sending upstream:
 
 And packaging: the package is named `flare_mlake` while the module stays `flare`, it depends on [json_mlake](/s/json_mlake) and its fuzz environment on [mozz_mlake](/s/mozz_mlake) instead of upstream's repositories, and [CHANGELOG.md](https://github.com/magmalake/flare_mlake/blob/main/CHANGELOG.md) lists every change as it's made. CI runs upstream's gRPC, HTTP, TLS, net and crypto tests on the packaged build.
 
-The repository is archived the day flare is on a channel pixi can resolve.
+The repository will be archived once nothing depends on it.
 
 ## Upstream
 

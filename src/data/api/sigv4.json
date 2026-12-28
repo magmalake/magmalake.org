@@ -164,7 +164,7 @@
   {
    "path": "sigv4.signer",
    "summary": "`sigv4.signer` — AWS Signature Version 4, header and query flavours.",
-   "description": "Pure string algebra over `sigv4.crypto`: given a method, a path, query\nparameters, headers and a payload hash it produces the canonical request, the\nstring to sign, and the signature. That shape is what makes it testable\nagainst the published `aws-sig-v4-test-suite` vectors without a network or an\nAWS endpoint anywhere in the picture.\n\nExtracted from objectstore.mojo, where the S3 client signs with an\n`Authorization` header and `presign_url` moves the same material into the\nquery string. The only change is the clock: objectstore read it through its\nlibcurl shim, this tin calls libc's `time` directly, so it needs no FFI shim.",
+   "description": "Pure string algebra over `sigv4.crypto`: given a method, a path, query\nparameters, headers and a payload hash it produces the canonical request, the\nstring to sign, and the signature. That shape is what makes it testable\nagainst the published `aws-sig-v4-test-suite` vectors without a network or an\nAWS endpoint anywhere in the picture.\n\nExtracted from objectstore.mojo, where the S3 client signs with an\n`Authorization` header and `presign_url` moves the same material into the\nquery string. The only change is the clock: objectstore read it through its\nlibcurl shim, this package calls libc's `time` directly, so it needs no FFI shim.",
    "aliases": [
     {
      "name": "ALGORITHM",

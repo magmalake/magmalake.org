@@ -44,7 +44,7 @@ the standard library, alongside the rest of the accelerator APIs.
 That leaves the threads your OS already has, reached through FFI. Those will
 not accept a closure. The Mojo way is to propose a solution as a library, so let’s see how far we can go.
 
-We can definitely write a program that saturates every core. Here is the complete code using the threads tin.
+We can definitely write a program that saturates every core. Here is the complete code using the threads package.
 
 ## The whole program
 
@@ -76,7 +76,7 @@ That prints `cores: 10  sum: 499500` — every index counted exactly once.
 
 The listing is a repository of its own,
 [threads.example](https://github.com/magmalake/threads.example): `pixi run run`
-builds it against the tin from mojoshelf and prints that line, on Linux and
+builds it against the published package and prints that line, on Linux and
 macOS in its CI. Comments and pull requests on the code go there.
 
 `parallel_for` starts one thread per core, hands each of them indices from a
@@ -305,8 +305,8 @@ where an atomic is not enough.
 ## Getting it
 
 ```sh
-pixi global install --channel https://mojoshelf.org/channel mojoshelf
-pixi shelf add threads-mojo
+pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app
+pixi add "mojo-compiler==1.3.0" "https://forge.mojolang.org::threads"
 ```
 
 [threads.mojo](https://github.com/magmalake/threads.mojo) is Apache-2.0 and
@@ -363,6 +363,6 @@ language and most of this post should stop being true. We would rather have
 ten cores in the meantime.
 
 One spelling note for anyone reading the source: `Pointer` is the current
-name, `UnsafePointer` is the deprecated one, and since 0.2.2 the tin compiles
+name, `UnsafePointer` is the deprecated one, and since 0.2.2 the package compiles
 with no deprecation warnings on either 1.0.0 or nightly — `Pointer`,
 `unsafe_alloc` and `ptr[unsafe_offset=i]` are the forms it uses.

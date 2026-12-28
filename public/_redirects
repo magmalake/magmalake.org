@@ -5,9 +5,14 @@
 /issues    https://github.com/magmalake/.github/issues         302
 
 # Pages folded into the per-tin pages at /s/<tin>: each tin's correctness
-# evidence and status now live on its own page, reached from /tins.
-/correctness  /tins  302
-/status       /tins  302
+# evidence and status now live on its own page, reached from /packages.
+/correctness  /packages  302
+/status       /packages  302
+
+# The packages page used to be called the tins page.
+/tins     /packages/    301
+/tins/    /packages/    301
+/tins.md  /packages.md  301
 
 # Orca and Dista moved out of magmalake: they are Morca now, with its own site,
 # and the pages keep their names there. Orca's docs are under /docs (its API

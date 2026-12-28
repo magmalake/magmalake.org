@@ -8,16 +8,13 @@ brotli decompresses Brotli (RFC 7932) in Mojo, and compresses with libbrotlienc,
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add brotli-mojo     # 0.2.6, the binding to libbrotli
+```install
+brotli
 ```
 
-This page describes 0.3.1, which is on Mojo Forge and brings libbrotlienc from conda-forge. mojoshelf still has 0.2.6, which binds libbrotli in both directions through a C shim that pixi builds, and also has `decoder_version`, removed in 0.3.0. You need no link flags with either.
+It brings libbrotlienc from conda-forge, and you need no link flags. Versions before 0.3.0 bound libbrotli in both directions through a C shim, and had `decoder_version`, which is gone.
 
 ## Quick start
 

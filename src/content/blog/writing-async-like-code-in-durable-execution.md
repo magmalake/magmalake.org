@@ -190,8 +190,10 @@ Should we generate the transitional code with a macro? No — the compiler alrea
 ## Getting it
 
 ```sh
-pixi global install --channel https://mojoshelf.org/channel mojoshelf
-pixi shelf add restate-mojo
+pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
+sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
+pixi add "mojo-compiler==1.2.0"
+pixi add restate-mojo --git https://github.com/magmalake/restate.mojo --rev e391b04b0de1f0c1f5f1b5ab736d43d171e4d1f8
 ```
 
 [restate.mojo](https://github.com/magmalake/restate.mojo) is Apache-2.0 and built on the official Restate Rust SDK behind a C ABI: Rust owns the HTTP/2 endpoint, the event loop and the journal; your handlers are Mojo. `examples/failures.mojo` is the program the logs above come from, and runs against a real Restate server in about ten seconds.

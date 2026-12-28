@@ -2,7 +2,7 @@
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import agentMarkdown from "./src/integrations/agent-markdown.mjs";
-import installTabs from "./src/integrations/install-tabs.mjs";
+import installBlock from "./src/integrations/install-block.mjs";
 import { shikiOptions } from "./src/integrations/shiki.mjs";
 
 /** A tin's API reference, /s/<tin>/api and its module pages. */
@@ -18,9 +18,9 @@ export default defineConfig({
   site: "https://magmalake.dev",
   output: "static",
   trailingSlash: "ignore",
-  // A tindoc's `pixi shelf add` block gets a plain-pixi tab beside it.
+  // A tindoc's `install` fence becomes the package's install command.
   // Fences are coloured at build time with Shiki, in both themes at once.
-  markdown: { remarkPlugins: [installTabs], shikiConfig: shikiOptions },
+  markdown: { remarkPlugins: [installBlock], shikiConfig: shikiOptions },
   integrations: [
     sitemap(),
     // A Markdown twin of every page, /llms.txt and /llms-full.txt; see the
@@ -28,7 +28,7 @@ export default defineConfig({
     agentMarkdown({
       name: "magmalake",
       summary:
-        "Native Mojo data libraries, published as tins on mojoshelf: Parquet, Iceberg, Arrow, Avro, Thrift, the compression codecs, object storage, Postgres and SQLite clients. No Python or JVM in the path. The companion of https://morca.dev, which builds data pipelines on them.",
+        "Native Mojo data libraries, published on Mojo Forge: Parquet, Iceberg, Arrow, Avro, Thrift, the compression codecs, object storage, Postgres and SQLite clients. No Python or JVM in the path. The companion of https://morca.dev, which builds data pipelines on them.",
       intro: [
         "Every page below is the Markdown twin of a page on https://magmalake.dev: the same URL with .md appended (the home page is /index.md). /llms-full.txt has them all in one file.",
       ],
@@ -40,11 +40,11 @@ export default defineConfig({
       sections: [
         { title: "Start here", match: (p) => p === "/" || p.startsWith("/getting-started") },
         {
-          title: "Tins",
-          match: (p) => p === "/tins" || p === "/performance" || (p.startsWith("/s/") && !isApi(p)),
+          title: "Packages",
+          match: (p) => p === "/packages" || p === "/performance" || (p.startsWith("/s/") && !isApi(p)),
         },
         { title: "Blog", match: (p) => p.startsWith("/blog") },
-        { title: "Each tin's API reference", match: isApi, optional: true },
+        { title: "Each package's API reference", match: isApi, optional: true },
       ],
     }),
   ],

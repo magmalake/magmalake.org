@@ -8,19 +8,19 @@ export type Tier =
   | "oracle"
   | "republished";
 
-/** shelf: published on mojoshelf, and on Mojo Forge too when it has `forge`.
- * forge: only on Mojo Forge. source: built from its repository. planned:
+/** forge: on Mojo Forge. source: pixi builds it from its repository. planned:
  * designed, not built yet. */
-export type Status = "shelf" | "forge" | "source" | "planned";
+export type Status = "forge" | "source" | "planned";
 
 export interface Tin {
   /** Short display name, as it appears in the stack diagram. */
   name: string;
-  /** The mojoshelf registry name — `shelf add <pkg>`. */
+  /** The name its repository gives the package, which a git dependency on it
+   * uses; `forge.pkg` is its name on Mojo Forge. */
   pkg: string;
   repo: string;
   /** Its own section of this site, with pages of its own, when it has one.
-   * Every other tin gets a generated page at /s/<name>. */
+   * Every other package gets a generated page at /s/<name>. */
   site?: string;
   version: string;
   /** The Mojo release `version` was built with, for its install commands.
@@ -33,7 +33,9 @@ export interface Tin {
    * `source`: it ships as Mojo source, so any Mojo from `mojo` up will do. */
   forge?: { pkg: string; version: string; mojo: string; with?: string[]; source?: boolean };
   tier: Tier;
-  /** Unset means "shelf". */
+  /** Packages (by `pkg`) to add first when pixi builds it from its repository. */
+  gitNeeds?: string[];
+  /** Unset means "forge" when it has `forge`, "source" when not. */
   status?: Status;
   /** A few words for its box in the stack diagram. */
   short: string;
@@ -43,7 +45,7 @@ export interface Tin {
   oracle: string;
   /** Short capability bullets. */
   bullets: string[];
-  /** Published benchmark history, for the tins that run one in CI. */
+  /** Published benchmark history, for the packages that run one in CI. */
   benchmarks?: string;
   /** The Mojo package its API reference documents, as a path in `repo`, when
    * the repository holds more than one (scripts/api-docs.mjs finds it
@@ -86,13 +88,12 @@ export const TIERS: Tier[] = [
 export const BESIDE: Tier[] = ["oracle", "republished"];
 
 export const STATUS_LABEL: Record<Status, string> = {
-  shelf: "on mojoshelf",
   forge: "on Mojo Forge",
   source: "from source",
   planned: "planned",
 };
 
-export const statusOf = (t: Tin): Status => t.status ?? "shelf";
+export const statusOf = (t: Tin): Status => t.status ?? (t.forge ? "forge" : "source");
 
 /** Its newest published version: Mojo Forge's, when it is there. */
 export const latestOf = (t: Tin): string => t.forge?.version ?? t.version;
@@ -104,8 +105,6 @@ export const slugOf = (t: Tin): string => t.name.toLowerCase();
 export const pageOf = (t: Tin): string => t.site ?? `/s/${slugOf(t)}`;
 
 export const readmeOf = (t: Tin): string => t.readme ?? `${t.repo}#readme`;
-
-export const installOf = (t: Tin): string => `pixi shelf add ${t.pkg}`;
 
 export const tins: Tin[] = [
   {
@@ -138,12 +137,12 @@ export const tins: Tin[] = [
       "Predicates inside list and map elements",
     ],
     notYetNote:
-      'The spec\'s v4 drafts — relative paths and <code>content_stats</code> — are tracked but not implemented. What is proposed but unbuilt lives in <a href="https://github.com/magmalake/.github/issues" rel="noopener">the issue tracker</a>. The last spec there, <a href="https://github.com/magmalake/.github/issues/1" rel="noopener">a PostgreSQL tin</a>, shipped as postgres.mojo and put the SQL catalog on a server.',
+      'The spec\'s v4 drafts — relative paths and <code>content_stats</code> — are tracked but not implemented. What is proposed but unbuilt lives in <a href="https://github.com/magmalake/.github/issues" rel="noopener">the issue tracker</a>. The last spec there, <a href="https://github.com/magmalake/.github/issues/1" rel="noopener">a PostgreSQL package</a>, shipped as postgres.mojo and put the SQL catalog on a server.',
     perfNotes: [
       {
         title: "A whole query, end to end",
         body: [
-          'The rows above measure one tin at a time. <a href="https://github.com/magmalake/taxibench.example" rel="noopener">taxibench.example</a> measures the stack the way a caller uses it: eight analytical queries over <strong>79,478,796 NYC taxi trips</strong> as an Iceberg table, answered by iceberg.mojo and by PyIceberg, with every answer diffed between the two before any timing is quoted.',
+          'The rows above measure one package at a time. <a href="https://github.com/magmalake/taxibench.example" rel="noopener">taxibench.example</a> measures the stack the way a caller uses it: eight analytical queries over <strong>79,478,796 NYC taxi trips</strong> as an Iceberg table, answered by iceberg.mojo and by PyIceberg, with every answer diffed between the two before any timing is quoted.',
           "It is also where the last few releases came from. Profiling it found four gaps — no intra-file parallelism, no metadata-only <code>count()</code>, a residual evaluated per row, and a scan that read whole files to decode four columns of nineteen — and closing them took the suite from <strong>0.70x to 1.34x</strong> the speed of PyIceberg single-threaded, and to <strong>1.68x</strong> across ten threads.",
           "The same repository also asks what a table format is worth by answering the same eight questions from PostgreSQL, and packages both stacks as container images — 521 MB for the Python one against 126 MB, or 57 MB without object storage.",
         ],
@@ -166,7 +165,7 @@ export const tins: Tin[] = [
     oracle: "pyarrow, value-exact on 33 fixtures; pyarrow reads back every file it writes",
     bullets: [
       "Every physical and logical type, every encoding, v1 and v2 pages",
-      "Every codec from 0.18, all decompressed in Mojo; on mojoshelf's 0.17.3, ZSTD, BROTLI and LZ4 need parquet-full",
+      "Every codec from 0.18, all decompressed in Mojo; before that, ZSTD, BROTLI and LZ4 need parquet-full",
       "Nested lists, maps and structs reconstructed from definition and repetition levels",
       "Row-group, page-index and bloom-filter pruning; field-id projection for Iceberg",
       "Writes bloom filters for the columns you name, sized to each chunk's distinct values",
@@ -512,11 +511,11 @@ export const tins: Tin[] = [
     ],
     perfNotes: [
       {
-        title: "Threads, for now, come from a tin",
+        title: "Threads, for now, come from a package",
         body: [
           "Mojo's standard library currently has no threading. <code>parallelize</code> was removed and there is no thread pool reachable from user code, so every number on this site that mentions more than one core goes through threads.mojo, which wraps pthreads directly via <code>external_call</code>.",
           'It is inspired by and distilled from <a href="https://github.com/ehsanmok/flare" rel="noopener">flare</a> — Ehsan M. Kermani\'s project, MIT-licensed — which worked out how to get real OS threads out of Mojo in the first place. threads.mojo keeps the parts a data stack needs and drops the rest.',
-          "It is explicitly a stopgap. When the language ships its own threading, this tin should stop existing.",
+          "It is explicitly a stopgap. When the language ships its own threading, this package should stop existing.",
         ],
       },
     ],
@@ -649,7 +648,7 @@ export const tins: Tin[] = [
     oracle: "threads.example's uncaught programs flagged, and the correct ones beside them silent",
     bullets: [
       "Text mode needs nothing; --lsp uses the project's own mojo-lsp-server",
-      "Run in CI by the magmalake tins",
+      "Run in CI by the magmalake packages",
     ],
   },
   {
@@ -695,13 +694,13 @@ export const tins: Tin[] = [
     mojo: "1.3.0",
     tier: "republished",
     what:
-      "A packaged build of json by Ehsan M. Kermani — simdjson-backed JSON parsing for Mojo, CPU and GPU — republished only because json is not on a conda channel. The code is upstream's; it is imported as json. Stars and issues belong upstream, at github.com/ehsanmok/json.",
+      "A packaged build of json by Ehsan M. Kermani — simdjson-backed JSON parsing for Mojo, CPU and GPU — republished before json was on Mojo Forge. It is there now, as json: use that in a new project. The code is upstream's; it is imported as json. Stars and issues belong upstream, at github.com/ehsanmok/json.",
     oracle: "CI builds the package and consumes it from a clean project, on Linux and macOS",
     bullets: [
       "Tracks upstream v0.4.2, ported to Mojo 1.3.0, with a zero-copy span scan added and the simdjson wrapper found without CONDA_PREFIX",
       "CPU only as packaged: the GPU parser needs a build from source",
       "What k8s reads Kubernetes objects with, and what flare depends on",
-      "Archived the day json is on a channel pixi can resolve",
+      "To be archived once nothing depends on it",
     ],
   },
   {
@@ -711,14 +710,15 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/flare_mlake",
     version: "0.16.4",
     mojo: "1.3.0",
+    gitNeeds: ["json_mlake", "threads-mojo"],
     tier: "republished",
     what:
-      "A packaged build of flare by Ehsan M. Kermani — TCP, UDP, TLS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, WebSocket and gRPC for Mojo — republished only because flare is not on a conda channel. Essentially all of the code is upstream's; it is imported as flare. Stars and issues belong upstream, at github.com/ehsanmok/flare.",
+      "A packaged build of flare by Ehsan M. Kermani — TCP, UDP, TLS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, WebSocket and gRPC for Mojo — republished before flare was on Mojo Forge. It is there now, as flare: use that in a new project. Essentially all of the code is upstream's; it is imported as flare. Stars and issues belong upstream, at github.com/ehsanmok/flare.",
     oracle: "Upstream's gRPC, HTTP, TLS, net and crypto tests, run on the packaged build",
     bullets: [
       "Seven small source deltas, each worth sending upstream and each listed in its README",
       "HTTPS and client certificates for k8s",
-      "Archived the day flare is on a channel pixi can resolve",
+      "To be archived once nothing depends on it",
     ],
   },
   {
@@ -729,12 +729,12 @@ export const tins: Tin[] = [
     version: "0.2.2",
     tier: "republished",
     what:
-      "A packaged build of mozz by Ehsan M. Kermani — pure-Mojo fuzzing and property-based testing, with shrinking — republished only because mozz is not on a conda channel. The code is upstream's; it is imported as mozz. Stars and issues belong upstream, at github.com/ehsanmok/mozz.",
+      "A packaged build of mozz by Ehsan M. Kermani — pure-Mojo fuzzing and property-based testing, with shrinking — republished before mozz was on Mojo Forge. It is there now, as mozz: use that in a new project. The code is upstream's; it is imported as mozz. Stars and issues belong upstream, at github.com/ehsanmok/mozz.",
     oracle: "CI builds the package and consumes it from a clean project, on Linux and macOS",
     bullets: [
       "No source changes: only the build-backend pin and the package name",
       "What flare_mlake's fuzz environment needs",
-      "Archived the day mozz is on a channel pixi can resolve",
+      "To be archived once nothing depends on it",
     ],
   },
 ];

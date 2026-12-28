@@ -4,17 +4,14 @@ checked: 0.1.3
 
 ## What it's for
 
-iceberg-rs is Apache Iceberg through [iceberg-rust](https://github.com/apache/iceberg-rust): a small Rust library exposes it over a C ABI, and this tin loads that library and wraps it in Mojo types. It opens SQL and REST catalogs, creates and loads tables, scans them with projection, time travel and pushdown filters, and appends. It came before the native [iceberg](/s/iceberg) and nothing needs it any more; it stays as a third, independent implementation that the native one's fixtures and scan plans are checked against. Its filter strings use the same grammar as iceberg's, so you can hand one filter to both and compare the plans.
+iceberg-rs is Apache Iceberg through [iceberg-rust](https://github.com/apache/iceberg-rust): a small Rust library exposes it over a C ABI, and this package loads that library and wraps it in Mojo types. It opens SQL and REST catalogs, creates and loads tables, scans them with projection, time travel and pushdown filters, and appends. It came before the native [iceberg](/s/iceberg) and nothing needs it any more; it stays as a third, independent implementation that the native one's fixtures and scan plans are checked against. Its filter strings use the same grammar as iceberg's, so you can hand one filter to both and compare the plans.
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
-pixi shelf add iceberg-rs-mojo # no other tins; builds the Rust shim
+```install
+iceberg-rs
 ```
 
 The first install compiles the shim (`libicebergrsmojo`) with conda's own Rust toolchain: 472 crates, so it takes several minutes; later installs are cached. You don't need Rust installed yourself unless you run the shim's own tests.

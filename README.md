@@ -34,7 +34,7 @@ npx wrangler deploy      # or: npm run deploy
 src/
   data/tins.ts          the tins: description, oracle, version, repo
   data/api/*.json       each tin's API, from scripts/api-docs.mjs (see API reference)
-  data/install.ts       install tabs: mojoshelf and plain pixi (see Install tabs)
+  data/install.ts       each package's install command (see Install blocks)
   data/tincommits.json  each tin's published commit, from scripts/tin-commits.mjs
   data/perf.ts          benchmark rows and the four optimisation passes
   data/site.ts          site-wide constants (currently: the PostHog project key)
@@ -144,16 +144,15 @@ whose repository holds more than one package names the one to document with `api
 are `EXTRA` in the script: threads' compat module, and json_mlake's GPU parser, which needs
 MAX. A file with a top-level `main()` is a program, not API, and is left out, since
 `mojo doc` refuses a package that holds one.
-## Install tabs
+## Install blocks
 
-Every `pixi shelf add <tin>` on a tin's overview, in its tindocs Markdown, in
-and in the maintainers' runbook has a second tab beside it: the same install with
-plain pixi, as a git dependency at the commit the tin's version was published from. Both
-tabs come from `installTabs` in `src/data/install.ts`. In the tindocs Markdown a remark
-plugin, `src/integrations/install-tabs.mjs`, turns any `sh` block holding
-`pixi shelf add` into the tabs, and links the first mention of mojoshelf before it to
-`MOJOSHELF_INSTALL`, mojoshelf's getting-started page. In a Markdown twin both tabs
-show, each under its name.
+A package's overview and its tindocs Markdown show one install command, from `installOf` in
+`src/data/install.ts`: Mojo Forge's when the package is there (`forge` in `tins.ts`), otherwise
+pixi's git dependency at the commit its version was published from. In the Markdown, write an
+`install` fence holding the package's slug; `src/integrations/install-block.mjs` fills it in.
+
+The site calls them packages, never "tins", and doesn't mention mojoshelf. The names `tins.ts`,
+`tindocs` and `Tin` in the code are older than that.
 
 The commits are `src/data/tincommits.json`, from the registry's API. After bumping a
 version in `tins.ts`, regenerate it; the build fails while the two disagree:
@@ -166,15 +165,15 @@ node scripts/tin-commits.mjs
 
 `npm run build` runs `astro build` and then `pagefind --site dist`. [Pagefind](https://pagefind.app)
 writes a static index to `dist/pagefind/`, and Workers static assets serve it like any other
-file, so there's no server. `/search` is the search page: `?q=` is the query and `?tin=<slug>`
+file, so there's no server. `/search` is the search page: `?q=` is the query and `?package=<slug>`
 scopes it to one tin. The magnifier in the main header leads there, and so does the one in
 each tin's header, which is scoped to that tin.
 
 `src/layouts/Base.astro` handles indexing for every page, from `src/data/search.ts`:
 
 - only `<main>` is indexed (`data-pagefind-body`), so headers and footers are left out;
-- each page is filed under a `section` filter (Start here, Tins or Blog), and a
-  `/s/<tin>/...` page also under a `tin` filter;
+- each page is filed under a `section` filter (Start here, Packages or Blog), and a
+  `/s/<tin>/...` page also under a `package` filter;
 - 404 and /search are left out.
 
 A new page is searchable, and scoped, on its next build with nothing added. To keep
