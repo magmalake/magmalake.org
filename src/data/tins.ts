@@ -550,10 +550,10 @@ export const tins: Tin[] = [
     short: "futures · TCP · TLS · HTTP/1.1",
     pkg: "evloop",
     repo: "https://github.com/magmalake/evloop.mojo",
-    version: "0.2.0",
+    version: "0.2.1",
     mojo: "1.3.0",
     status: "forge",
-    forge: { pkg: "evloop", version: "0.2.0", mojo: "1.3.0" },
+    forge: { pkg: "evloop", version: "0.2.1", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "Poll-based futures and a single-threaded executor over epoll and kqueue, for waiting on many sockets at once from ordinary Mojo code. Most of it is flare's reactor, by Ehsan M. Kermani, taken out of its HTTP server.",
