@@ -4431,7 +4431,7 @@
   {
    "path": "parquet.arrow",
    "summary": "Compatibility re-export. The Arrow layer lives in `arrow-mlake.mojo` now.",
-   "description": "`ArrayData`, `ArrayArena` and `ArrowType` are Arrow's memory layout, not\nParquet's; they lived here only because this is where they were first needed.\nThey moved to [arrow-mlake.mojo](https://github.com/magmalake/arrow-mlake.mojo)\nwhen `lancedb.mojo` needed the same C Data Interface, since depending on\n`parquet-mojo` for it would have taken a binding with no tin dependencies at\nall to nine, three of them compression codecs it would never call.\n\nThis module exists so that `from parquet.arrow import ArrayData` keeps\nresolving for consumers written before the split. New code should import from\n`arrow_mlake.arrow` directly; this shim will go away when arrow-mlake itself is\nreplaced by [marrow](https://github.com/kszucs/marrow)."
+   "description": "`ArrayData`, `ArrayArena` and `ArrowType` are Arrow's memory layout, not\nParquet's; they lived here only because this is where they were first needed.\nThey moved to [arrow-mlake.mojo](https://github.com/magmalake/arrow-mlake.mojo)\nwhen `lancedb.mojo` needed the same C Data Interface, since depending on\n`parquet-mojo` for it would have taken a binding with no package dependencies at\nall to nine, three of them compression codecs it would never call.\n\nThis module exists so that `from parquet.arrow import ArrayData` keeps\nresolving for consumers written before the split. New code should import from\n`arrow_mlake.arrow` directly; this shim will go away when arrow-mlake itself is\nreplaced by [marrow](https://github.com/kszucs/marrow)."
   },
   {
    "path": "parquet.carrow",

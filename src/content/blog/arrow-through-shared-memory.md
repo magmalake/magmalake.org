@@ -54,7 +54,7 @@ one mapping per unit of work, not one per batch.
 
 ## How
 
-Two tins. [`memory-region.mojo`](https://github.com/magmalake/memory-region.mojo)
+Two packages. [`memory-region.mojo`](https://github.com/magmalake/memory-region.mojo)
 is a region — heap or mapping — and a bump allocator over it whose `claim`
 returns an **offset**, never an address, because the mapping lands somewhere
 different in every process that maps it.

@@ -8,16 +8,13 @@ iceberg is native Apache Iceberg, the top of the magmalake stack. It reads a tab
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add iceberg-mojo    # 0.17.2, and the fifteen tins under it
+```install
+iceberg
 ```
 
-This page describes 0.18.3, which is on Mojo Forge; mojoshelf still has 0.17.2. It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
+It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
 
 ## Quick start
 
@@ -160,4 +157,4 @@ It also fixes these, which matter if you are on 0.16.0 or earlier:
 
 ## Tests
 
-`pixi run test` runs over 200 tests against fixture tables written by iceberg-rust, PyIceberg and DuckDB, with expected rows and scan plans taken from those implementations. The runner also starts a mock REST catalog, MinIO for `s3://`, and a throwaway PostgreSQL server for the SQL catalog. `pixi run verify-writes` has PyIceberg and DuckDB read back tables this tin wrote, and `verify-sql-catalog` and `verify-pg-catalog` share a SQL catalog with PyIceberg in both directions, schema evolution included. CI runs the suite on macOS and Linux, and the PyIceberg and DuckDB write checks on Linux.
+`pixi run test` runs over 200 tests against fixture tables written by iceberg-rust, PyIceberg and DuckDB, with expected rows and scan plans taken from those implementations. The runner also starts a mock REST catalog, MinIO for `s3://`, and a throwaway PostgreSQL server for the SQL catalog. `pixi run verify-writes` has PyIceberg and DuckDB read back tables this package wrote, and `verify-sql-catalog` and `verify-pg-catalog` share a SQL catalog with PyIceberg in both directions, schema evolution included. CI runs the suite on macOS and Linux, and the PyIceberg and DuckDB write checks on Linux.

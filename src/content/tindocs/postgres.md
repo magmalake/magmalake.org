@@ -8,13 +8,10 @@ postgres is a PostgreSQL client over libpq: you write the SQL, bind `$1`-style p
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add postgres-mojo     # brings threads-mojo, and libpq from conda-forge
+```install
+postgres
 ```
 
 libpq is loaded at run time from the environment, and conda-forge's build links OpenSSL, so `sslmode=require` works. You need a PostgreSQL server to talk to; for a local one, `pixi add postgresql` gives you `initdb` and `pg_ctl`.
@@ -94,4 +91,4 @@ Everything but the pool is exported from `postgres`.
 
 ## Tests
 
-`pixi run unit` needs no server: config rendering, SQLSTATE parsing, the text codec, `Params`, the COPY codec, and loading libpq with and without `CONDA_PREFIX`. `pixi run server` and `pixi run pool` each start a throwaway cluster from the conda `postgresql` package on a free port, with no Docker. They cover every type, transactions, COPY, every error path and the pool under twelve threads (on the stable toolchain only, since the nightly can't read the threads package), with a negative control that proves the escape check can fail. A cross-check writes an eighteen-column fixture with this tin and reads it cell by cell with psycopg 3, then the other way round, and compares both with `psql`. CI runs `pixi run test` on Linux and macOS, on the stable and nightly toolchains.
+`pixi run unit` needs no server: config rendering, SQLSTATE parsing, the text codec, `Params`, the COPY codec, and loading libpq with and without `CONDA_PREFIX`. `pixi run server` and `pixi run pool` each start a throwaway cluster from the conda `postgresql` package on a free port, with no Docker. They cover every type, transactions, COPY, every error path and the pool under twelve threads (on the stable toolchain only, since the nightly can't read the threads package), with a negative control that proves the escape check can fail. A cross-check writes an eighteen-column fixture with this package and reads it cell by cell with psycopg 3, then the other way round, and compares both with `psql`. CI runs `pixi run test` on Linux and macOS, on the stable and nightly toolchains.

@@ -4,17 +4,14 @@ checked: 0.4.1
 
 ## What it's for
 
-restate gives Mojo durable execution through [Restate](https://restate.dev): handlers whose state, timers, calls and side effects are journaled, so a retry replays the finished steps instead of running them again. A Rust shim embeds the official Restate SDK, which owns the HTTP/2 endpoint and the journal; your handlers are plain Mojo functions served on a pool of [threads](/s/threads). It stands apart from the data path: no other tin depends on it.
+restate gives Mojo durable execution through [Restate](https://restate.dev): handlers whose state, timers, calls and side effects are journaled, so a retry replays the finished steps instead of running them again. A Rust shim embeds the official Restate SDK, which owns the HTTP/2 endpoint and the journal; your handlers are plain Mojo functions served on a pool of [threads](/s/threads). It stands apart from the data path: no other package depends on it.
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
-pixi shelf add restate-mojo      # brings threads-mojo, and builds the Rust shim
+```install
+restate
 ```
 
 The first install compiles the shim (`restate-sdk` and tokio) with conda-forge's Rust, which takes a few minutes. Your program needs a Restate server to register with: `npx @restatedev/restate-server` runs one, and `npx @restatedev/restate deployments register http://localhost:9080` points it at your endpoint.

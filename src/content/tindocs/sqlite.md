@@ -2,7 +2,7 @@
 checked: 0.4.6
 ---
 
-**Deprecated.** Use [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite), which this was forked from. It no longer needs other git repositories, which was the reason for the fork, and it has more: BLOBs, savepoints, a statement cache, online backup and an ORM. This tin's examples and unit tests run on it unchanged. It is on Mojo Forge:
+**Deprecated.** Use [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite), which this was forked from. It no longer needs other git repositories, which was the reason for the fork, and it has more: BLOBs, savepoints, a statement cache, online backup and an ORM. This package's examples and unit tests run on it unchanged. It is on Mojo Forge:
 
 ```sh
 pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app
@@ -17,13 +17,10 @@ sqlite is an embedded SQL database for Mojo: a `Database`, prepared `Statement`s
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add sqlite-mojo       # no other tins; brings libsqlite from conda-forge
+```install
+sqlite
 ```
 
 The package is `sqlite-mojo`, because conda-forge owns `sqlite`; you import it as `sqlite`. libsqlite3 is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
@@ -95,4 +92,4 @@ Everything is exported from `sqlite`.
 
 ## Tests
 
-`pixi run test` runs the unit suite (every bind and column variant, NULLs, statement reuse, every transaction path) and 13,500 property trials: arbitrary bytes executed as SQL never crash, binds round-trip exactly, and no `bind_text` payload escapes its placeholder. A cross-check has the `sqlite3` shell read back what this tin wrote, under `PRAGMA integrity_check`, and the tin read back what the shell wrote. A last test loads libsqlite3 with `CONDA_PREFIX` unset. CI runs it all on Linux and macOS, on Mojo 1.3.0.
+`pixi run test` runs the unit suite (every bind and column variant, NULLs, statement reuse, every transaction path) and 13,500 property trials: arbitrary bytes executed as SQL never crash, binds round-trip exactly, and no `bind_text` payload escapes its placeholder. A cross-check has the `sqlite3` shell read back what this package wrote, under `PRAGMA integrity_check`, and the package read back what the shell wrote. A last test loads libsqlite3 with `CONDA_PREFIX` unset. CI runs it all on Linux and macOS, on Mojo 1.3.0.

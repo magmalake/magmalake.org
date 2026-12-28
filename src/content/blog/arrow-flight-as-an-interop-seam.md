@@ -232,7 +232,7 @@ Doing that, and handing each batch over as it lands rather than after the
 split, takes a producer of my own to **112 ms** — faster than the same column
 over Flight. That is a different question from this one, so it has a post of
 its own: [Arrow through shared
-memory](/blog/arrow-through-shared-memory), which is also where the two tins
+memory](/blog/arrow-through-shared-memory), which is also where the two packages
 and a working producer and consumer are.
 
 ## Running it

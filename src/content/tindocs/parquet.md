@@ -8,16 +8,13 @@ parquet reads and writes Apache Parquet natively: footer, page headers, levels a
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add parquet-mojo    # 0.17.3, without ZSTD, BROTLI and LZ4
+```install
+parquet
 ```
 
-This page describes 0.18.2, which is on Mojo Forge. mojoshelf still has 0.17.3, which on its own handles only `UNCOMPRESSED`, `SNAPPY` and `GZIP`. Most Parquet in the wild, Iceberg's included, is ZSTD, so from mojoshelf add `parquet-full-mojo` instead and pass its `AllCodecs` to the reader and writer; see [parquet-full](/s/parquet-full).
+It reads and writes every codec on its own. Versions before 0.18 handle only `UNCOMPRESSED`, `SNAPPY` and `GZIP`, and need [parquet-full](/s/parquet-full) for the rest.
 
 ## Quick start
 
@@ -111,7 +108,7 @@ Everything below is exported from `parquet`, along with the arrow-mlake types it
 | `LZ4_RAW` | yes | yes | [lz4](/s/lz4) |
 | `LZ4` (deprecated) | yes, Hadoop-framed or a bare block | no | [lz4](/s/lz4) |
 
-To write with one, set `WriterOptions.codec` to a value such as `CompressionCodec.ZSTD.value`, from `thrift`, which comes with the tin.
+To write with one, set `WriterOptions.codec` to a value such as `CompressionCodec.ZSTD.value`, from `thrift`, which comes with the package.
 
 Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_by_id`, `leaf_by_path`), `decode_stats`, `CodecSet` and `DefaultCodecs`. To probe a file, `ParquetReader.bloom_filter(rg: Int, leaf: Int) raises -> Optional[BloomFilter]` returns a chunk's filter, for `BloomFilter.might_contain(ScalarValue)`, and `dictionary_values(rg, leaf)` returns a chunk's distinct values when all its data pages are certainly dictionary-encoded.
 
@@ -126,4 +123,4 @@ Also exported: `build_schema` and `ParquetSchema` (with `field_by_name`, `field_
 
 ## Tests
 
-pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling tins checked out beside the repository. `pixi run -e codecs test-codecs` reads a fixture with a column per codec against its pyarrow oracle, writes and reads back each codec, and reads the ZSTD Iceberg data files.
+pyarrow is the oracle: 24 fixtures written by pyarrow and nine real Iceberg data files are read and compared with pyarrow's dump of every value, at several batch sizes and worker counts. `pixi run test` runs that suite and the writer's round trips; `pixi run verify-written` has pyarrow read back everything the writer writes, and `pixi run verify-c` imports the C Data Interface export into pyarrow. CI runs them on Mojo 1.3.0, on Linux for every change and on macOS nightly, with the sibling packages checked out beside the repository. `pixi run -e codecs test-codecs` reads a fixture with a column per codec against its pyarrow oracle, writes and reads back each codec, and reads the ZSTD Iceberg data files.

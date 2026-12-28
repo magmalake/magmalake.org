@@ -4,12 +4,12 @@ checked: 0.6.5
 
 ## What it is
 
-json_mlake is a packaged build of [json](https://github.com/ehsanmok/json) by Ehsan M. Kermani: simdjson-backed JSON parsing for Mojo, with value types, reflection, JSONPath, schema validation and a GPU backend. magmalake republishes it only because json isn't on a conda channel pixi can resolve, and [flare_mlake](/s/flare_mlake) and [k8s](/s/k8s) need it. The code is upstream's and the module is still imported as `json`. Star it and file issues upstream.
+json_mlake is a packaged build of [json](https://github.com/ehsanmok/json) by Ehsan M. Kermani: simdjson-backed JSON parsing for Mojo, with value types, reflection, JSONPath, schema validation and a GPU backend. magmalake republished it before json was on Mojo Forge. It is there now, as `json`, so use upstream's package in a new project; [flare_mlake](/s/flare_mlake) and the released [k8s](/s/k8s) still need this one. The code is upstream's and the module is still imported as `json`. Star it and file issues upstream.
 
 ## Install
 
-```sh
-pixi shelf add json_mlake      # no other tins; brings simdjson from conda-forge
+```install
+json_mlake
 ```
 
 Then `from json import ...` as upstream documents. The package build compiles the simdjson wrapper into the environment's `lib/`, so you need no compiler of your own. The GPU parser (`json.gpu`) isn't in the package: it imports `max`, so build json from source to use it.
@@ -30,7 +30,7 @@ And packaging:
 - `mojodoc` is dropped from the dev feature, so the `docs` task isn't available.
 - CI builds the package and consumes it from a clean project on linux-64 and osx-arm64, instead of running upstream's test matrix; upstream's docs and fuzz workflows are dropped.
 
-The repository is archived the day json is on a channel pixi can resolve.
+The repository will be archived once nothing depends on it.
 
 ## Upstream
 

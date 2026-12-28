@@ -38,7 +38,7 @@ const beside = BESIDE.map(band);
                   <span class="box__name">
                     {t.name}
                     <span class="box__status">
-                      {status === "shelf" || status === "forge" ? latestOf(t) : STATUS_LABEL[status]}
+                      {status === "forge" ? latestOf(t) : STATUS_LABEL[status]}
                     </span>
                   </span>
                   <span class="box__sub">{t.short}</span>
@@ -73,14 +73,14 @@ const beside = BESIDE.map(band);
   </div>
 
   <figcaption>
-    Each box is a tin with its own page, its own tests and its own release cadence, and
+    Each box is a package with its own page, its own tests and its own release cadence, and
     each layer uses only the ones below it; the number beside its name is its newest
-    version, on Mojo Forge or mojoshelf. Outside the diagram there is only libbrotlienc, OpenSSL, libpq,
+    version. Outside the diagram there is only libbrotlienc, OpenSSL, libpq,
     SQLite, the Restate Rust SDK and the system C library, plus simdjson under
     the republished packages. A box marked <em>from source</em>
-    works today but isn't published yet. Beside the stack are a second Iceberg
+    works today but isn't on Mojo Forge yet; pixi builds it from its repository. Beside the stack are a second Iceberg
     implementation kept only to check the native one, and three upstream libraries
-    republished so the tins can depend on them.
+    republished before they were on Mojo Forge.
   </figcaption>
 </figure>
 

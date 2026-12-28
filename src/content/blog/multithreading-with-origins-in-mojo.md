@@ -28,7 +28,7 @@ what is the right approach, and how to avoid it next time.
   alongside <code>src/post.mojo</code>, which is the previous post's unsafe
   version kept for comparison.</p>
   <p>It builds against <code>threads.mojo</code> the way a reader would get
-  it — from mojoshelf, as a pixi git source dependency — so cloning it also
+  it — as a pixi git source dependency — so cloning it also
   checks that the install path here works:</p>
   <p><code>git clone https://github.com/magmalake/threads.example &amp;&amp; cd
   threads.example &amp;&amp; pixi run run</code></p>
@@ -177,7 +177,7 @@ ships `mojolint`, three rules over Mojo source, one per row:
 | `L003` plain-store-in-task | a plain `=` or `+=` into shared state inside a function shaped like a task, `(i: Int, mut t: T)` | `plain_store_races` |
 
 I ran it on every file in the
-magmalake tins and it reported two real problems — the same bug as `field_deref`, in a benchmark and
+magmalake packages and it reported two real problems — the same bug as `field_deref`, in a benchmark and
 a test, where an `OwnedDLHandle` was destroyed at its last mention and a
 function pointer taken from it was called afterwards. Both are fixed.
 
@@ -196,8 +196,11 @@ task's shape from the resolved signature instead of the header text. Half a
 second per file.
 
 ```sh
-pixi shelf add lint-mojo
-pixi shelf lint --lsp        # src/ and tests/; exit 1 on findings
+pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
+sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
+pixi add "mojo-compiler==1.2.0"
+pixi add lint-mojo --git https://github.com/magmalake/lint.mojo --rev 5799cd56eca15ad142a9c8ba300ad45c5eca96f4
+pixi run mojolint --lsp src tests    # exit 1 on findings
 ```
 
 What the LSP does not expose is the destruction point. "Last use" is the last
@@ -210,7 +213,7 @@ which stores race needs the `Sync` the language does not have.
 
 ## Where it runs
 
-The typed overload is what four tins in the stack now build on, which is a
+The typed overload is what four packages in the stack now build on, which is a
 better test of the shape than any harness:
 
 - [parquet.mojo](https://github.com/magmalake/parquet.mojo) fans a Parquet

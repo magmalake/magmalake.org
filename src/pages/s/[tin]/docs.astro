@@ -1,8 +1,8 @@
 ---
 /**
  * A tin's docs, /s/<tin>/docs: its Markdown from src/content/tindocs, or a
- * link to its README while it has none. Its `pixi shelf add` block gets a
- * plain-pixi tab from src/integrations/install-tabs.mjs.
+ * link to its README while it has none. Its `install` fence
+ * is filled in by src/integrations/install-block.mjs.
  */
 import { getEntry, render } from "astro:content";
 import "../../../styles/codetabs.css";
@@ -21,13 +21,13 @@ const { tin } = Astro.props;
 const slug = slugOf(tin);
 const doc = await getEntry("tindocs", slug);
 const Docs = doc ? (await render(doc)).Content : null;
-const description = `How to use ${tin.name}, a magmalake tin.`;
+const description = `How to use ${tin.name}, a magmalake package.`;
 ---
 
 <TinPage tin={tin} title="docs" description={description}>
   <section class="section section--flush" id="docs">
     <div class="wrap wrap--wide">
-      <p class="eyebrow"><a href="/tins">Tins</a> · <a href={`/s/${slug}`}>{tin.name}</a></p>
+      <p class="eyebrow"><a href="/packages">Packages</a> · <a href={`/s/${slug}`}>{tin.name}</a></p>
       <h1 class="section-title">Docs</h1>
       {
         Docs ? (
@@ -53,6 +53,6 @@ const description = `How to use ${tin.name}, a magmalake tin.`;
 </TinPage>
 
 <script>
-  // The install tabs src/integrations/install-tabs.mjs writes into the Markdown.
+  // The Copy button src/integrations/install-block.mjs writes into the Markdown.
   import "../../../scripts/codetabs";
 </script>

@@ -8,13 +8,10 @@ avro reads and writes Apache Avro: schemas, the binary encoding, Object Containe
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add avro-mojo       # brings deflate-mojo
+```install
+avro
 ```
 
 ## Quick start
@@ -99,7 +96,7 @@ Everything below is exported from `avro`.
 ## Errors and limits
 
 - Errors start with where they came from: `avro.DataFileReader: sync marker mismatch after a data block`, `avro.Decoder: truncated input, wanted 8 byte(s) at offset ...`, `avro.DataFileWriter: codec 'x' is not in the CodecSet this writer was built with`.
-- The installed package handles the `null` and `deflate` codecs. `snappy` and `zstandard` live in a separate `avro_codecs` package (`DataFileReader[AllCodecs]`) that isn't part of the published tin: to use them, put a checkout's `src` on the include path and install `snappy-mojo` and `zstd-mojo`. You can also implement `CodecSet` yourself.
+- The installed package handles the `null` and `deflate` codecs. `snappy` and `zstandard` live in a separate `avro_codecs` package (`DataFileReader[AllCodecs]`) that isn't part of the published package: to use them, put a checkout's `src` on the include path and install [snappy](/s/snappy) and [zstd](/s/zstd). You can also implement `CodecSet` yourself.
 - `get_str` and `get_bytes` are views into the cursor's current block: they're valid until the next `next()`. Copy with `get_string` or `get_bytes_copy` to keep them.
 - Logical types are parsed but not converted: a `decimal` decodes to its bytes and a `date` to its `int`.
 - Not implemented: Avro's JSON datum encoding (`Value.to_json()` is a debug view), single-object encoding, and the `bzip2` and `xz` codecs.

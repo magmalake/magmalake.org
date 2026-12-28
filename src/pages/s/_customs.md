@@ -132,4 +132,4 @@ unused-import = "warn"      # a rule's own level wins over its group's
 
 It's a scanner, not a parser. Strings and comments are blanked first, so an import in a docstring doesn't count, then `from … import …` (with parentheses or backslashes over lines) and `import …` statements are read wherever they are. A module's names are what it defines at column 0 with `def`, `fn`, `struct`, `trait`, `comptime`, `alias` or `var`. A name it can't place is a note (with `-v`), never a finding.
 
-The magmalake tins and the [morca](https://morca.dev) repositories run it on every pull request. Its source, and the full list of what it reads, is in [the README](https://github.com/magmalake/customs#readme).
+The magmalake packages and the [morca](https://morca.dev) repositories run it on every pull request. Its source, and the full list of what it reads, is in [the README](https://github.com/magmalake/customs#readme).

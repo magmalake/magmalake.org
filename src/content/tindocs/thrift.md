@@ -8,13 +8,10 @@ thrift is Apache Thrift serialization, without the RPC: the compact and binary p
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.2.0"
-pixi shelf add thrift-mojo     # no shelf dependencies
+```install
+thrift
 ```
 
 ## Quick start

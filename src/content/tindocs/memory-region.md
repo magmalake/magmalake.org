@@ -8,13 +8,10 @@ memory-region gives you a fixed range of bytes, on the heap or in a file mapped 
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add memory-region-mojo   # no shelf dependencies
+```install
+memory-region
 ```
 
 It calls POSIX `open`, `ftruncate`, `mmap` and `munmap` through [libc](/s/libc), so there is no shim to build. It runs on macOS and Linux.

@@ -6,12 +6,12 @@
  "path": "full/src/parquet_full",
  "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "The codec set that includes ZSTD, LZ4 and BROTLI.",
- "description": "`zstd.mojo`, `lz4.mojo` and `brotli.mojo` dlopen libzstd / liblz4 / libbrotli,\nso a consumer that wants these has to have those tins installed *and* on the\ninclude path:\n\n```console\nmojo build … -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src\n```\n\nEverything `DefaultCodecs` handles is handled here too. Between the two sets\nthat is every codec in the Parquet spec.",
+ "description": "`zstd.mojo`, `lz4.mojo` and `brotli.mojo` dlopen libzstd / liblz4 / libbrotli,\nso a consumer that wants these has to have those packages installed *and* on the\ninclude path:\n\n```console\nmojo build … -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src\n```\n\nEverything `DefaultCodecs` handles is handled here too. Between the two sets\nthat is every codec in the Parquet spec.",
  "modules": [
   {
    "path": "parquet_full",
    "summary": "The codec set that includes ZSTD, LZ4 and BROTLI.",
-   "description": "`zstd.mojo`, `lz4.mojo` and `brotli.mojo` dlopen libzstd / liblz4 / libbrotli,\nso a consumer that wants these has to have those tins installed *and* on the\ninclude path:\n\n```console\nmojo build … -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src\n```\n\nEverything `DefaultCodecs` handles is handled here too. Between the two sets\nthat is every codec in the Parquet spec.",
+   "description": "`zstd.mojo`, `lz4.mojo` and `brotli.mojo` dlopen libzstd / liblz4 / libbrotli,\nso a consumer that wants these has to have those packages installed *and* on the\ninclude path:\n\n```console\nmojo build … -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src\n```\n\nEverything `DefaultCodecs` handles is handled here too. Between the two sets\nthat is every codec in the Parquet spec.",
    "structs": [
     {
      "name": "AllCodecs",

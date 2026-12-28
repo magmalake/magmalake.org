@@ -13,7 +13,7 @@ import {
 } from "../data/perf";
 
 const description =
-  "The strongest magmalake benchmarks against pyarrow and other references, including where it loses, with links to each tin's full numbers.";
+  "The strongest magmalake benchmarks against pyarrow and other references, including where it loses, with links to each package's full numbers.";
 
 // Every tin with numbers of its own, in the stack's order.
 const measured = tins.filter((t) => !t.site && perfFor(slugOf(t)).length > 0);
@@ -30,8 +30,8 @@ const measured = tins.filter((t) => !t.site && perfFor(slugOf(t)).length > 0);
         <PerfTable group={highlights} tinLinks />
       </div>
 
-      <div class="panel perf-panel" id="by-tin">
-        <h2 class="panel__title">Each tin's numbers</h2>
+      <div class="panel perf-panel" id="by-package">
+        <h2 class="panel__title">Each package's numbers</h2>
         <ul class="bench-links">
           {measured.map((t) => <li><a href={`${pageOf(t)}/performance`}><code>{t.name}</code></a></li>)}
         </ul>

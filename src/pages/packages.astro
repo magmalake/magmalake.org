@@ -3,20 +3,20 @@ import { Code } from "astro:components";
 import { themes } from "../integrations/shiki.mjs";
 import Base from "../layouts/Base.astro";
 import StackDiagram from "../components/StackDiagram.astro";
-import TakeATinCta from "../components/TakeATinCta.astro";
+import TakeAPackageCta from "../components/TakeAPackageCta.astro";
 import { tins, statusOf } from "../data/tins";
 
-const unpublished = tins.filter((t) => statusOf(t) === "source").map((t) => t.name);
+const forge = tins.filter((t) => statusOf(t) === "forge").length;
 
 const description =
-  "Every magmalake tin, layer by layer — durable execution, tables and catalogs, file formats, storage, primitives and utilities — each linking to its own page: what it is, how to install it, what proves it and how fast it is.";
+  "Every magmalake package, layer by layer — durable execution, tables and catalogs, file formats, storage, primitives and utilities — each linking to its own page: what it is, how to install it, what proves it and how fast it is.";
 ---
 
-<Base title="Tins" description={description}>
+<Base title="Packages" description={description}>
   <section class="section section--alt" id="stack">
     <div class="wrap wrap--wide">
-      <p class="eyebrow">The tins</p>
-      <h1 class="section-title">Every tin, layer by layer</h1>
+      <p class="eyebrow">The packages</p>
+      <h1 class="section-title">Every package, layer by layer</h1>
       <p class="lede">
         At the top, execution: restate makes a flow durable. Beneath it, Iceberg
         tables and their catalogs; then the file formats a table is made of, and the
@@ -25,10 +25,11 @@ const description =
         take just the one you need.
       </p>
       <p class="lede" style="margin-bottom: 2.5rem;">
-        magmalake's own tins are Apache-2.0 and CI-tested on Mojo 1.3.0,
+        magmalake's own packages are Apache-2.0 and CI-tested on Mojo 1.3.0,
         across macOS and Linux; the three republished ones keep upstream's
-        MIT licence. Most are on Mojo Forge, and the rest on mojoshelf, except {unpublished.join(" and ")},
-        which you build from source.
+        MIT licence. {forge} of the {tins.length} are prebuilt on
+        <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>; the rest are marked
+        <em>from source</em>, and pixi builds them from their repositories.
         Each of magmalake's own carries a correctness oracle — an outside implementation I
         made it agree with. Its page says which, with its numbers and its install line.
       </p>
@@ -72,10 +73,10 @@ const description =
         <aside class="callout">
           <h3 class="callout__title">Packaged on Mojo Forge</h3>
           <p>
-            Most tins are prebuilt packages on
+            Most of them are prebuilt on
             <a href="https://forge.mojolang.org" rel="noopener">Mojo Forge</a>, the package
-            channel for Mojo, and install with pixi. The rest, and older versions of the others,
-            are on <a href="https://mojoshelf.org" rel="noopener">mojoshelf</a>.
+            channel for Mojo, and install with pixi. pixi builds the rest from their
+            repositories.
           </p>
           <a class="callout__link" href="https://forge.mojolang.org" rel="noopener">
             forge.mojolang.org
@@ -114,7 +115,7 @@ const description =
 
   <section class="section section--alt" id="take">
     <div class="wrap wrap--wide">
-      <TakeATinCta />
+      <TakeAPackageCta />
     </div>
   </section>
 </Base>

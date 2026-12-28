@@ -8,16 +8,13 @@ lz4 is LZ4 written in Mojo, with no C library. It covers the three LZ4 formats d
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add lz4-mojo        # 0.2.6, the binding to liblz4
+```install
+lz4
 ```
 
-This page describes 0.3.0, which is on Mojo Forge. mojoshelf still has 0.2.6, with the same functions and formats: it binds liblz4 through a C shim that pixi builds into the environment's `lib`, and finds it at run time through `CONDA_PREFIX` or the binary's rpath.
+Versions before 0.3.0 have the same functions and formats, but bind liblz4 through a C shim.
 
 ## Quick start
 

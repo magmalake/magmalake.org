@@ -38,7 +38,7 @@ const description = `The API of ${tin.name}: the ${api.package} package's module
 <TinPage tin={tin} title="API" description={description}>
   <section class="section section--flush api" id="api">
     <div class="wrap wrap--wide">
-      <p class="eyebrow"><a href="/tins">Tins</a> · <a href={`/s/${slug}`}>{tin.name}</a></p>
+      <p class="eyebrow"><a href="/packages">Packages</a> · <a href={`/s/${slug}`}>{tin.name}</a></p>
       <h1 class="section-title">API reference</h1>
       <p class="api__from">
         The <code>{api.package}</code> package, from <span set:html={inlineHtml(provenance(api))} />.

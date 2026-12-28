@@ -18,6 +18,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** The site says "package" where older docstrings say "tin". The "tin" key stays. */
+const plainWords = (json) => json.replace(/(?<!")(?:(?<=\\n)|\b)tin(s?)\b(?!":)/g, "package$1");
+
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TOOL = join(SITE, "scripts", "api-docs");
 const CACHE = join(SITE, ".cache", "api-docs");
@@ -257,7 +260,7 @@ for (const t of selected) {
     description: text(decl.description),
     modules: flatten(decl, name),
   };
-  writeFileSync(join(OUT, `${slugOf(t)}.json`), JSON.stringify(api, null, 1) + "\n");
+  writeFileSync(join(OUT, `${slugOf(t)}.json`), plainWords(JSON.stringify(api, null, 1)) + "\n");
   const c = coverage(api);
   rows.push({ tin: t.name, ...c, modules: api.modules.length });
 }

@@ -16,7 +16,7 @@
   {
    "path": "deflate.gzip",
    "summary": "Gzip (RFC 1952) framing over the raw DEFLATE in `raw.mojo`.",
-   "description": "`gunzip` decodes a whole `.gz` file: every member of a concatenated stream,\neach one's header (all five flags: FTEXT, FHCRC, FEXTRA, FNAME, FCOMMENT)\nparsed and skipped, and each one's CRC-32 and ISIZE checked against what it\ndecoded to. `gunzip_at` decodes one member and reports where it ended, as\n`inflate_at` does for raw streams. `gzip` writes a single member.\n\nThe CRC-32 is the zlib/gzip one (reflected polynomial 0xEDB88320), slice-by-8\nas in hashes.mojo's `crc32`. It is repeated here rather than imported so the\ntin keeps no sibling dependency: a consumer still needs nothing but\n`-I deflate.mojo/src`.",
+   "description": "`gunzip` decodes a whole `.gz` file: every member of a concatenated stream,\neach one's header (all five flags: FTEXT, FHCRC, FEXTRA, FNAME, FCOMMENT)\nparsed and skipped, and each one's CRC-32 and ISIZE checked against what it\ndecoded to. `gunzip_at` decodes one member and reports where it ended, as\n`inflate_at` does for raw streams. `gzip` writes a single member.\n\nThe CRC-32 is the zlib/gzip one (reflected polynomial 0xEDB88320), slice-by-8\nas in hashes.mojo's `crc32`. It is repeated here rather than imported so the\npackage keeps no sibling dependency: a consumer still needs nothing but\n`-I deflate.mojo/src`.",
    "structs": [
     {
      "name": "GzipReader",
@@ -225,7 +225,7 @@
   {
    "path": "deflate.raw",
    "summary": "Raw DEFLATE (RFC 1951) — `inflate` and `deflate`, in pure Mojo.",
-   "description": "*Raw* DEFLATE is the compressed stream on its own: no zlib (RFC 1950) header,\nno gzip (RFC 1952) wrapper, no trailing checksum. A caller that needs one of\nthose framings parses it itself and hands the body here — Avro's `deflate`\nblock codec is raw already, and Parquet's `GZIP` codec is this plus a gzip\nheader and trailer.\n\nImplementing it rather than binding zlib keeps the tin free of FFI and of any\nsibling dependency, so a consumer needs nothing but `-I ../deflate.mojo/src`.\n\n`inflate` handles all three block types (stored, fixed-Huffman,\ndynamic-Huffman). `deflate` emits fixed-Huffman blocks from a single-slot\nhash-chain LZ77 matcher — the same \"fast\" strategy `snappy.mojo` uses —\nwhich keeps the encoder small.",
+   "description": "*Raw* DEFLATE is the compressed stream on its own: no zlib (RFC 1950) header,\nno gzip (RFC 1952) wrapper, no trailing checksum. A caller that needs one of\nthose framings parses it itself and hands the body here — Avro's `deflate`\nblock codec is raw already, and Parquet's `GZIP` codec is this plus a gzip\nheader and trailer.\n\nImplementing it rather than binding zlib keeps the package free of FFI and of any\nsibling dependency, so a consumer needs nothing but `-I ../deflate.mojo/src`.\n\n`inflate` handles all three block types (stored, fixed-Huffman,\ndynamic-Huffman). `deflate` emits fixed-Huffman blocks from a single-slot\nhash-chain LZ77 matcher — the same \"fast\" strategy `snappy.mojo` uses —\nwhich keeps the encoder small.",
    "aliases": [
     {
      "name": "MARGIN",

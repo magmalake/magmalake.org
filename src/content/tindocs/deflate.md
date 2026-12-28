@@ -8,13 +8,10 @@ deflate is raw DEFLATE (RFC 1951) and the gzip file format (RFC 1952) around it,
 
 ## Install
 
-A new project needs Modular's channel, pixi's build preview and the compiler before the tin:
+In a new project:
 
-```sh
-pixi init app -c https://conda.modular.com/max -c conda-forge && cd app
-sed -i.bak 's/^\[workspace\]/[workspace]\npreview = ["pixi-build"]/' pixi.toml
-pixi add "mojo-compiler==1.3.0"
-pixi shelf add deflate-mojo    # no other tins: no dependencies at all
+```install
+deflate
 ```
 
 ## Quick start

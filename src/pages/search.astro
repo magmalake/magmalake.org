@@ -1,8 +1,8 @@
 ---
 /**
  * Search, over Pagefind's static index in /pagefind (src/data/search.ts).
- * ?q= is the query; ?tin=<slug> scopes it to one tin's pages, which is where
- * each tin's own search button leads. Without JavaScript the form still
+ * ?q= is the query; ?package=<slug> scopes it to one package's pages, which is where
+ * each package's own search button leads. Without JavaScript the form still
  * shows, with a note that search needs it.
  */
 import Base from "../layouts/Base.astro";
@@ -10,7 +10,7 @@ import { tins, slugOf } from "../data/tins";
 import { SECTIONS } from "../data/search";
 
 const names = Object.fromEntries(tins.map((t) => [slugOf(t), t.name]));
-const description = "Search every page of magmalake: every tin's docs and API, and the blog.";
+const description = "Search every page of magmalake: every package's docs and API, and the blog.";
 ---
 
 <Base title="Search" description={description}>
@@ -24,11 +24,11 @@ const description = "Search every page of magmalake: every tin's docs and API, a
           id="search-q"
           name="q"
           type="search"
-          placeholder="Search docs, tins and posts"
+          placeholder="Search docs, packages and posts"
           autocomplete="off"
           spellcheck="false"
         />
-        <input type="hidden" name="tin" value="" data-search-tin />
+        <input type="hidden" name="package" value="" data-search-tin />
       </form>
       <div class="search__scopes" role="radiogroup" aria-label="Where to search" data-search-scopes>
         <button type="button" role="radio" aria-checked="true" data-scope="">Everything</button>
@@ -55,16 +55,17 @@ const description = "Search every page of magmalake: every tin's docs and API, a
     var pagefind = null;
     var seq = 0;
 
-    // A tin's own search: ?tin=iceberg adds, and selects, an "iceberg" scope.
-    var tin = params.get("tin");
+    // A package's own search: ?package=iceberg adds, and selects, an "iceberg" scope.
+    // Older links say ?tin=.
+    var tin = params.get("package") || params.get("tin");
     if (tin && names[tin]) {
       var b = document.createElement("button");
       b.type = "button";
       b.setAttribute("role", "radio");
-      b.dataset.scope = "tin:" + tin;
+      b.dataset.scope = "package:" + tin;
       b.textContent = names[tin] + " only";
       scopes.insertBefore(b, scopes.children[1]);
-      scope = "tin:" + tin;
+      scope = "package:" + tin;
       tinField.value = tin;
       input.placeholder = "Search " + names[tin];
     } else {
@@ -93,7 +94,8 @@ const description = "Search every page of magmalake: every tin's docs and API, a
       var mine = ++seq;
       var url = new URL(location.href);
       q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
-      scope.startsWith("tin:") ? url.searchParams.set("tin", scope.slice(4)) : url.searchParams.delete("tin");
+      scope.startsWith("package:") ? url.searchParams.set("package", scope.slice(8)) : url.searchParams.delete("package");
+      url.searchParams.delete("tin");
       history.replaceState(null, "", url);
       if (!q) {
         list.innerHTML = "";
