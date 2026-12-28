@@ -8,10 +8,6 @@
     "version": "0.4.6",
     "commit": "fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4"
   },
-  "restate-mojo": {
-    "version": "0.4.1",
-    "commit": "e391b04b0de1f0c1f5f1b5ab736d43d171e4d1f8"
-  },
   "threads-mojo": {
     "version": "0.7.6",
     "commit": "d75b7b6b69eea084b1b86239c704f93cc6d13a13"
