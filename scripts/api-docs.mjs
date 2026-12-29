@@ -211,7 +211,7 @@ for (const t of [...tins.filter((t) => statusOf(t) !== "planned"), ...UNLISTED])
     console.error(String(e.message));
     continue;
   }
-  // Gone from the repository's newest commit (parquet-full): nothing to include.
+  // Gone from the repository's newest commit: nothing to include.
   if (!selected.includes(t) && !existsSync(join(root, pkg))) continue;
   dropPrograms(join(root, pkg));
   sources.set(t, { sha, root, pkg });

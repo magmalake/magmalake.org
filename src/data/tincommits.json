@@ -1,9 +1,4 @@
 {
-  "parquet-full-mojo": {
-    "version": "0.4.3",
-    "commit": "54e92d60a87cd02b23263ede2cfb2b7ed5cbc874",
-    "subdirectory": "full"
-  },
   "sqlite-mojo": {
     "version": "0.4.6",
     "commit": "fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4"

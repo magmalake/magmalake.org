@@ -141,7 +141,7 @@ It also fixes these, which matter if you are on 0.16.0 or earlier:
 ## New in 0.18
 
 - **No libcurl.** Requests go through [evloop](/s/evloop) and OpenSSL, so there is no C to build. HTTP proxies (`https_proxy` and the like) no longer have any effect.
-- **It depends on [parquet](/s/parquet) alone** for every codec, not on parquet-full.
+- **It depends on [parquet](/s/parquet) alone** for every codec.
 - **Fixed in 0.18.1:** a process forked after a request no longer shares its parent's connections, which could mix up their responses.
 - **C functions are declared in [libc](/s/libc)** from 0.18.2. If your program declares the same ones itself, such as `send` or `open`, use `libc` for them too: Mojo accepts one signature per C function in a program.
 - **The SQL catalog uses [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite)** from 0.18.3, in place of our fork, `sqlite-mojo`. The Mojo Forge package already did. A project can't have `sqlite-mojo`, or conda-forge's `sqlite` (the `sqlite3` command), beside it.

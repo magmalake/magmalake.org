@@ -14,7 +14,7 @@ In a new project:
 parquet
 ```
 
-It reads and writes every codec on its own. Versions before 0.18 handle only `UNCOMPRESSED`, `SNAPPY` and `GZIP`, and need [parquet-full](/s/parquet-full) for the rest.
+It reads and writes every codec in the Parquet spec on its own.
 
 ## Quick start
 
