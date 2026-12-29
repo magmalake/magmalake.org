@@ -14,6 +14,11 @@
 /tins/    /packages/    301
 /tins.md  /packages.md  301
 
+# parquet reads every codec itself since 0.18, so parquet-full is gone.
+/s/parquet-full     /s/parquet/    301
+/s/parquet-full.md  /s/parquet.md  301
+/s/parquet-full/*   /s/parquet/    301
+
 # Orca and Dista moved out of magmalake: they are Morca now, with its own site,
 # and the pages keep their names there. Orca's docs are under /docs (its API
 # reference is /docs/api); Dista's are under /dista. Morca's code and docs

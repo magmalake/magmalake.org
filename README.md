@@ -140,7 +140,7 @@ For each tin, the script:
 It needs git, pixi and the network. After a release, bump
 the version in `tins.ts`, run the script for that tin, and commit the JSON with it. A tin
 whose repository holds more than one package names the one to document with `api` in
-`tins.ts` (parquet, parquet-full, avro). Per-tin include paths and directories to leave out
+`tins.ts` (parquet, avro). Per-tin include paths and directories to leave out
 are `EXTRA` in the script: threads' compat module, and json_mlake's GPU parser, which needs
 MAX. A file with a top-level `main()` is a program, not API, and is left out, since
 `mojo doc` refuses a package that holds one.

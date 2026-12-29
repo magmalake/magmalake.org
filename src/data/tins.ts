@@ -165,7 +165,7 @@ export const tins: Tin[] = [
     oracle: "pyarrow, value-exact on 33 fixtures; pyarrow reads back every file it writes",
     bullets: [
       "Every physical and logical type, every encoding, v1 and v2 pages",
-      "Every codec from 0.18, all decompressed in Mojo; before that, ZSTD, BROTLI and LZ4 need parquet-full",
+      "Every codec in the spec, all decompressed in Mojo",
       "Nested lists, maps and structs reconstructed from definition and repetition levels",
       "Row-group, page-index and bloom-filter pruning; field-id projection for Iceberg",
       "Writes bloom filters for the columns you name, sized to each chunk's distinct values",
@@ -176,24 +176,6 @@ export const tins: Tin[] = [
       "The Arrow export imports through pyarrow.Array._import_from_c.",
     ],
     notYet: ["More than 2 GiB of string data in one Parquet column chunk"],
-  },
-  {
-    name: "parquet-full",
-    short: "parquet · plus ZSTD, BROTLI and LZ4",
-    pkg: "parquet-full-mojo",
-    repo: "https://github.com/magmalake/parquet.mojo",
-    api: "full/src/parquet_full",
-    version: "0.4.3",
-    mojo: "1.3.0",
-    tier: "format",
-    what:
-      "Every Parquet codec the spec defines: parquet-mojo, plus ZSTD in pure Mojo, and BROTLI and LZ4 through libbrotli and liblz4. It lives in the full/ directory of the parquet repository and depends on parquet-mojo, so adding it gives you both, and the import is unchanged.",
-    oracle: "A write and read round trip through each of the three codecs, and the ZSTD-compressed Iceberg fixtures",
-    bullets: [
-      "Take it unless you control the files you read: ZSTD is what most Parquet in the wild uses, Iceberg included",
-      "A reader without it that meets one of these codecs raises an error naming it",
-      "A consumer that never needs ZSTD never builds the three C libraries",
-    ],
   },
   {
     name: "avro",
