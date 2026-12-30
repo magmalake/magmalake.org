@@ -1,0 +1,1149 @@
+{
+ "tin": "jinja2",
+ "version": "0.2.0",
+ "rev": "c7f22a1f6ebcb9d34e44f42036164c89ba138b86",
+ "package": "jinja2",
+ "path": "src/jinja2",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`jinja2` — a Mojo implementation of the Jinja2 subset for chat templates.",
+ "description": "Public API, re-exported so consumers can `from jinja2 import Template, Value,\nparse_json`. Internal modules (lexer, parser, ast, eval, strftime) stay\nimportable as `jinja2.<module>` but are not part of the stable surface.",
+ "modules": [
+  {
+   "path": "jinja2",
+   "summary": "`jinja2` — a Mojo implementation of the Jinja2 subset for chat templates.",
+   "description": "Public API, re-exported so consumers can `from jinja2 import Template, Value,\nparse_json`. Internal modules (lexer, parser, ast, eval, strftime) stay\nimportable as `jinja2.<module>` but are not part of the stable surface."
+  },
+  {
+   "path": "jinja2.ast",
+   "summary": "AST node types for the chat-template subset of Jinja2.",
+   "description": "Two node families, each holding children behind an `ArcPointer` so the structs\ncan be recursive: `ExprNode` (expressions) and `StmtNode` (statements). Nodes\nare built once by the parser and only read by the evaluator, so the structural\nsharing that `ImplicitlyCopyable` introduces is harmless.",
+   "aliases": [
+    {
+     "name": "E_INT",
+     "value": "UInt8(0)"
+    },
+    {
+     "name": "E_STR",
+     "value": "UInt8(1)"
+    },
+    {
+     "name": "E_BOOL",
+     "value": "UInt8(2)"
+    },
+    {
+     "name": "E_NONE",
+     "value": "UInt8(3)"
+    },
+    {
+     "name": "E_NAME",
+     "value": "UInt8(4)"
+    },
+    {
+     "name": "E_ATTR",
+     "value": "UInt8(5)"
+    },
+    {
+     "name": "E_SUBSCRIPT",
+     "value": "UInt8(6)"
+    },
+    {
+     "name": "E_SLICE",
+     "value": "UInt8(7)"
+    },
+    {
+     "name": "E_UNARY",
+     "value": "UInt8(8)"
+    },
+    {
+     "name": "E_BINOP",
+     "value": "UInt8(9)"
+    },
+    {
+     "name": "E_CALL",
+     "value": "UInt8(10)"
+    },
+    {
+     "name": "E_FILTER",
+     "value": "UInt8(11)"
+    },
+    {
+     "name": "E_TEST",
+     "value": "UInt8(12)"
+    },
+    {
+     "name": "S_TEXT",
+     "value": "UInt8(0)"
+    },
+    {
+     "name": "S_OUTPUT",
+     "value": "UInt8(1)"
+    },
+    {
+     "name": "S_IF",
+     "value": "UInt8(2)"
+    },
+    {
+     "name": "S_FOR",
+     "value": "UInt8(3)"
+    },
+    {
+     "name": "S_SET",
+     "value": "UInt8(4)"
+    },
+    {
+     "name": "S_SETATTR",
+     "value": "UInt8(5)"
+    }
+   ],
+   "structs": [
+    {
+     "name": "ExprNodeList",
+     "signature": "struct ExprNodeList",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "items",
+       "type": "List[ExprNode]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var items: List[ExprNode])"
+        },
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "StmtNodeList",
+     "signature": "struct StmtNodeList",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "items",
+       "type": "List[StmtNode]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var items: List[StmtNode])"
+        },
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "__deinit__",
+       "overloads": [
+        {
+         "signature": "def __deinit__(deinit self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "StringList",
+     "signature": "struct StringList",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "items",
+       "type": "List[String]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var items: List[String])"
+        },
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ExprNode",
+     "signature": "struct ExprNode",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "kind",
+       "type": "UInt8"
+      },
+      {
+       "name": "sval",
+       "type": "String"
+      },
+      {
+       "name": "ival",
+       "type": "Int"
+      },
+      {
+       "name": "line",
+       "type": "Int"
+      },
+      {
+       "name": "kids",
+       "type": "ArcPointer[ExprNodeList]"
+      },
+      {
+       "name": "kwnames",
+       "type": "ArcPointer[StringList]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, kind: UInt8)"
+        }
+       ]
+      },
+      {
+       "name": "add",
+       "overloads": [
+        {
+         "signature": "def add(mut self, var child: Self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "StmtNode",
+     "signature": "struct StmtNode",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "kind",
+       "type": "UInt8"
+      },
+      {
+       "name": "sval",
+       "type": "String"
+      },
+      {
+       "name": "sval2",
+       "type": "String"
+      },
+      {
+       "name": "ival",
+       "type": "Int"
+      },
+      {
+       "name": "line",
+       "type": "Int"
+      },
+      {
+       "name": "exprs",
+       "type": "ArcPointer[ExprNodeList]"
+      },
+      {
+       "name": "body",
+       "type": "ArcPointer[StmtNodeList]"
+      },
+      {
+       "name": "body2",
+       "type": "ArcPointer[StmtNodeList]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, kind: UInt8)"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "e_int",
+     "overloads": [
+      {
+       "signature": "def e_int(x: Int, line: Int) -> ExprNode"
+      }
+     ]
+    },
+    {
+     "name": "e_str",
+     "overloads": [
+      {
+       "signature": "def e_str(var s: String, line: Int) -> ExprNode"
+      }
+     ]
+    },
+    {
+     "name": "e_bool",
+     "overloads": [
+      {
+       "signature": "def e_bool(x: Bool, line: Int) -> ExprNode"
+      }
+     ]
+    },
+    {
+     "name": "e_none",
+     "overloads": [
+      {
+       "signature": "def e_none(line: Int) -> ExprNode"
+      }
+     ]
+    },
+    {
+     "name": "e_name",
+     "overloads": [
+      {
+       "signature": "def e_name(var s: String, line: Int) -> ExprNode"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.eval",
+   "summary": "Tree-walking evaluator with StrictUndefined semantics.",
+   "description": "Scoping model (matches jinja for the corpus): a `for` body gets a fresh frame\nper iteration, so plain `set` inside a loop does not escape it (hence the\n`namespace()` idiom); `if` is transparent (no frame). Undefined raises on any\nuse except as a test operand (`is X`) or the container of `in` — exactly what\nStrictUndefined does. `raise_exception` is surfaced via `env.user_error` so the\ncaller can distinguish template-authored validation from internal errors.",
+   "structs": [
+    {
+     "name": "Frame",
+     "signature": "struct Frame",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "names",
+       "type": "List[String]"
+      },
+      {
+       "name": "vals",
+       "type": "List[Value]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Env",
+     "signature": "struct Env",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "scopes",
+       "type": "List[Frame]"
+      },
+      {
+       "name": "out",
+       "type": "List[UInt8]"
+      },
+      {
+       "name": "now_epoch",
+       "type": "Int"
+      },
+      {
+       "name": "user_error",
+       "type": "Bool"
+      },
+      {
+       "name": "user_msg",
+       "type": "String"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, now_epoch: Int)"
+        }
+       ]
+      },
+      {
+       "name": "push",
+       "overloads": [
+        {
+         "signature": "def push(mut self)"
+        }
+       ]
+      },
+      {
+       "name": "pop",
+       "overloads": [
+        {
+         "signature": "def pop(mut self)"
+        }
+       ]
+      },
+      {
+       "name": "set_local",
+       "overloads": [
+        {
+         "signature": "def set_local(mut self, name: String, var val: Value)"
+        }
+       ]
+      },
+      {
+       "name": "get",
+       "overloads": [
+        {
+         "signature": "def get(self, name: String) -> Optional[Value]"
+        }
+       ]
+      },
+      {
+       "name": "emit",
+       "overloads": [
+        {
+         "signature": "def emit(mut self, s: String)"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "eval_expr",
+     "overloads": [
+      {
+       "signature": "def eval_expr(mut env: Env, node: ExprNode) -> Value"
+      }
+     ]
+    },
+    {
+     "name": "exec_stmts",
+     "overloads": [
+      {
+       "signature": "def exec_stmts(mut env: Env, body: List[StmtNode])"
+      }
+     ]
+    },
+    {
+     "name": "exec_stmt",
+     "overloads": [
+      {
+       "signature": "def exec_stmt(mut env: Env, node: StmtNode)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.json",
+   "summary": "JSON parsing (context input) and `tojson` serialization.",
+   "description": "`tojson` must be byte-identical to jinja2 3.1's `tojson` filter, which is\n`json.dumps(sort_keys=True)` followed by jinja's HTML-safe escaping. Verified\nbehaviors replicated here:\n  - keys sorted (codepoint order),\n  - `ensure_ascii=True` (non-ASCII -> \\uXXXX, with surrogate pairs > U+FFFF),\n  - HTML escaping of `< > & '` -> `\\u003c \\u003e \\u0026 \\u0027`,\n  - separators `\", \"` / `\": \"` compact, or indented form when `indent` > 0.",
+   "functions": [
+    {
+     "name": "bytes_to_string",
+     "overloads": [
+      {
+       "signature": "def bytes_to_string(b: List[UInt8]) -> String"
+      }
+     ]
+    },
+    {
+     "name": "string_to_bytes",
+     "overloads": [
+      {
+       "signature": "def string_to_bytes(s: String) -> List[UInt8]"
+      }
+     ]
+    },
+    {
+     "name": "parse_json",
+     "overloads": [
+      {
+       "signature": "def parse_json(s: String) -> Value"
+      }
+     ]
+    },
+    {
+     "name": "to_json",
+     "overloads": [
+      {
+       "signature": "def to_json(v: Value, indent: Int) -> String"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.lexer",
+   "summary": "Lexer: template -> segments, and expression text -> tokens.",
+   "description": "Two stages. `tokenize_template` splits the source into literal-text, `{{ }}`\noutput, and `{% %}` statement segments (comments `{# #}` are discarded), applying\nJinja whitespace control: a `-` adjacent to a delimiter strips all `\\s` on that\nside. `tokenize_expr` turns the inside of a tag into expression tokens.\n\nMatches jinja2 defaults: `trim_blocks=False`, `lstrip_blocks=False`, and\n`keep_trailing_newline=False` (a single trailing newline is dropped from the\nsource before lexing).",
+   "aliases": [
+    {
+     "name": "SEG_TEXT",
+     "value": "UInt8(0)"
+    },
+    {
+     "name": "SEG_OUTPUT",
+     "value": "UInt8(1)"
+    },
+    {
+     "name": "SEG_STMT",
+     "value": "UInt8(2)"
+    },
+    {
+     "name": "T_NAME",
+     "value": "UInt8(0)"
+    },
+    {
+     "name": "T_INT",
+     "value": "UInt8(1)"
+    },
+    {
+     "name": "T_STR",
+     "value": "UInt8(2)"
+    },
+    {
+     "name": "T_OP",
+     "value": "UInt8(3)"
+    },
+    {
+     "name": "T_EOF",
+     "value": "UInt8(4)"
+    }
+   ],
+   "structs": [
+    {
+     "name": "Segment",
+     "signature": "struct Segment",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "kind",
+       "type": "UInt8"
+      },
+      {
+       "name": "text",
+       "type": "String"
+      },
+      {
+       "name": "line",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, kind: UInt8, var text: String, line: Int)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ExprToken",
+     "signature": "struct ExprToken",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "kind",
+       "type": "UInt8"
+      },
+      {
+       "name": "sval",
+       "type": "String"
+      },
+      {
+       "name": "ival",
+       "type": "Int"
+      },
+      {
+       "name": "line",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, kind: UInt8, var sval: String, ival: Int, line: Int)"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "tokenize_template",
+     "overloads": [
+      {
+       "signature": "def tokenize_template(source: String) -> List[Segment]"
+      }
+     ]
+    },
+    {
+     "name": "tokenize_expr",
+     "overloads": [
+      {
+       "signature": "def tokenize_expr(src: String, line: Int) -> List[ExprToken]"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.parser",
+   "summary": "Parser: tokens -> AST.",
+   "description": "`ExprParser` is a precedence-climbing expression parser; `TemplateParser`\nconsumes the lexer's segment stream and builds the statement tree, desugaring\n`elif` chains into nested `if`s in the else-branch.\n\nOperator precedence follows jinja2 (loosest to tightest): `or`, `and`, unary\n`not`, comparison (`== != < > <= >= in \"not in\"`), `+ -`, `* / %`, unary `+ -`,\nthen the postfix level — attribute / subscript / slice / call / `|filter` /\n`is test` — which binds tightest, exactly as jinja's `parse_unary` does.",
+   "structs": [
+    {
+     "name": "ExprParser",
+     "signature": "struct ExprParser",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "toks",
+       "type": "List[ExprToken]"
+      },
+      {
+       "name": "pos",
+       "type": "Int"
+      },
+      {
+       "name": "line",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var toks: List[ExprToken], line: Int)"
+        }
+       ]
+      },
+      {
+       "name": "parse",
+       "overloads": [
+        {
+         "signature": "def parse(mut self) -> ExprNode"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "TemplateParser",
+     "signature": "struct TemplateParser",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "segs",
+       "type": "List[Segment]"
+      },
+      {
+       "name": "pos",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var segs: List[Segment])"
+        }
+       ]
+      },
+      {
+       "name": "parse",
+       "overloads": [
+        {
+         "signature": "def parse(mut self) -> List[StmtNode]"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "parse_expression",
+     "overloads": [
+      {
+       "signature": "def parse_expression(src: String, line: Int) -> ExprNode"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.strftime",
+   "summary": "A small UTC `strftime` for `strftime_now`.",
+   "description": "The host (conformance runner / millrace) injects a fixed epoch so renders are\ndeterministic; this formats that instant. Only the codes seen in chat templates\nplus the common ones are implemented (corpus uses `\"%d %b %Y\"`).",
+   "functions": [
+    {
+     "name": "strftime_utc",
+     "overloads": [
+      {
+       "signature": "def strftime_utc(epoch: Int, fmt: String) -> String"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.template",
+   "summary": "Public API: compile a chat template once, render it many times.",
+   "description": "`Template.render` raises on any error (parse-time errors surface from\n`compile`). `render_result` is the non-raising variant the CLI uses to map a\ntemplate-authored `raise_exception` to a distinct exit code versus an internal\nerror.",
+   "structs": [
+    {
+     "name": "RenderResult",
+     "signature": "struct RenderResult",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "ok",
+       "type": "Bool"
+      },
+      {
+       "name": "user_error",
+       "type": "Bool"
+      },
+      {
+       "name": "text",
+       "type": "String"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, ok: Bool, user_error: Bool, var text: String)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Template",
+     "signature": "struct Template",
+     "summary": "A compiled chat template, reusable across renders.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "body",
+       "type": "List[StmtNode]"
+      },
+      {
+       "name": "name",
+       "type": "String"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, var body: List[StmtNode], var name: String)"
+        }
+       ]
+      },
+      {
+       "name": "compile",
+       "overloads": [
+        {
+         "signature": "def compile(source: String, name: String = \"\") -> Self"
+        }
+       ]
+      },
+      {
+       "name": "render_result",
+       "overloads": [
+        {
+         "signature": "def render_result(self, var ctx: Value, now_epoch: Int) -> RenderResult"
+        }
+       ]
+      },
+      {
+       "name": "render",
+       "overloads": [
+        {
+         "signature": "def render(self, var ctx: Value, now_epoch: Int) -> String"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "jinja2.value",
+   "summary": "jinja2.mojo value model + helpers.",
+   "description": "`Value` is a tagged union covering the type model required by the chat-template\nsurface (requirements §5.3): undefined, none, bool, int, float, string, list,\nmapping, and host-callable. Containers (list / mapping) are held behind an\n`ArcPointer` so that copying a `Value` shares the underlying storage — this is\nwhat makes `namespace()` mutation (`{%- set ns.x = ... %}`) visible after the\nloop body it was written in.",
+   "aliases": [
+    {
+     "name": "VUNDEF",
+     "value": "UInt8(0)"
+    },
+    {
+     "name": "VNONE",
+     "value": "UInt8(1)"
+    },
+    {
+     "name": "VBOOL",
+     "value": "UInt8(2)"
+    },
+    {
+     "name": "VINT",
+     "value": "UInt8(3)"
+    },
+    {
+     "name": "VFLOAT",
+     "value": "UInt8(4)"
+    },
+    {
+     "name": "VSTR",
+     "value": "UInt8(5)"
+    },
+    {
+     "name": "VLIST",
+     "value": "UInt8(6)"
+    },
+    {
+     "name": "VMAP",
+     "value": "UInt8(7)"
+    },
+    {
+     "name": "VCALL",
+     "value": "UInt8(8)"
+    }
+   ],
+   "structs": [
+    {
+     "name": "Container",
+     "signature": "struct Container",
+     "summary": "Backing storage shared by list and mapping `Value`s.",
+     "description": "For a list, `vals` holds the elements and `keys` is empty. For a mapping,\n`keys` and `vals` are parallel and ordered by insertion; `tojson` re-sorts\nindependently.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "keys",
+       "type": "List[String]"
+      },
+      {
+       "name": "vals",
+       "type": "List[Value]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "__deinit__",
+       "overloads": [
+        {
+         "signature": "def __deinit__(deinit self)"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "signature": "struct Value",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "tag",
+       "type": "UInt8"
+      },
+      {
+       "name": "b",
+       "type": "Bool"
+      },
+      {
+       "name": "i",
+       "type": "Int"
+      },
+      {
+       "name": "f",
+       "type": "Float64"
+      },
+      {
+       "name": "s",
+       "type": "String"
+      },
+      {
+       "name": "c",
+       "type": "ArcPointer[Container]"
+      },
+      {
+       "name": "safe",
+       "type": "Bool"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "safe_string",
+       "overloads": [
+        {
+         "signature": "def safe_string(var x: String) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "undef",
+       "overloads": [
+        {
+         "signature": "def undef() -> Self"
+        }
+       ]
+      },
+      {
+       "name": "none",
+       "overloads": [
+        {
+         "signature": "def none() -> Self"
+        }
+       ]
+      },
+      {
+       "name": "bool",
+       "overloads": [
+        {
+         "signature": "def bool(x: Bool) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "int",
+       "overloads": [
+        {
+         "signature": "def int(x: Int) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "float",
+       "overloads": [
+        {
+         "signature": "def float(x: Float64) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "string",
+       "overloads": [
+        {
+         "signature": "def string(var x: String) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "callable",
+       "overloads": [
+        {
+         "signature": "def callable(var name: String) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "list",
+       "overloads": [
+        {
+         "signature": "def list() -> Self"
+        }
+       ]
+      },
+      {
+       "name": "list_of",
+       "overloads": [
+        {
+         "signature": "def list_of(var items: List[Self]) -> Self"
+        }
+       ]
+      },
+      {
+       "name": "mapping",
+       "overloads": [
+        {
+         "signature": "def mapping() -> Self"
+        }
+       ]
+      },
+      {
+       "name": "is_undef",
+       "overloads": [
+        {
+         "signature": "def is_undef(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "is_none",
+       "overloads": [
+        {
+         "signature": "def is_none(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "type_name",
+       "overloads": [
+        {
+         "signature": "def type_name(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "truthy",
+       "overloads": [
+        {
+         "signature": "def truthy(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "map_get",
+       "overloads": [
+        {
+         "signature": "def map_get(self, key: String) -> Optional[Self]"
+        }
+       ]
+      },
+      {
+       "name": "map_has",
+       "overloads": [
+        {
+         "signature": "def map_has(self, key: String) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "map_set",
+       "overloads": [
+        {
+         "signature": "def map_set(mut self, key: String, var val: Self)"
+        }
+       ]
+      },
+      {
+       "name": "to_output",
+       "overloads": [
+        {
+         "signature": "def to_output(self) -> String"
+        }
+       ]
+      },
+      {
+       "name": "py_repr",
+       "overloads": [
+        {
+         "signature": "def py_repr(self) -> String"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "values_equal",
+     "overloads": [
+      {
+       "signature": "def values_equal(a: Value, b: Value) -> Bool"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
