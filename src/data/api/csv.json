@@ -1,0 +1,37 @@
+{
+ "tin": "csv",
+ "version": "0.2.0",
+ "rev": "061ee92cda5328b5b161d172865ff896f7190158",
+ "package": "csv",
+ "path": "src/csv",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`csv` — a from-scratch RFC-4180 CSV parser in Mojo.",
+ "description": "A single UTF-8-safe state machine over codepoints. Handles `\"`-quoted fields,\nembedded commas, embedded newlines inside quotes, and `\"\"` escaped quotes.\nUnquoted fields are trimmed; quoted fields are kept verbatim (so `\"1,234.56\"`\nand `\"AMAZON.COM, INC.\"` survive intact). Fully empty rows (blank lines) are\ndropped. Returns ALL rows including the header — the caller decides whether to\nskip it.\n\n    from csv import parse, read\n    var rows = read(\"statement.csv\")     # List[List[String]]\n    var rows2 = parse(text)              # parse an in-memory String\n\nOriginally part of millrace/dacular's vault readers; extracted so any project\ncan reuse it.",
+ "modules": [
+  {
+   "path": "csv",
+   "summary": "`csv` — a from-scratch RFC-4180 CSV parser in Mojo.",
+   "description": "A single UTF-8-safe state machine over codepoints. Handles `\"`-quoted fields,\nembedded commas, embedded newlines inside quotes, and `\"\"` escaped quotes.\nUnquoted fields are trimmed; quoted fields are kept verbatim (so `\"1,234.56\"`\nand `\"AMAZON.COM, INC.\"` survive intact). Fully empty rows (blank lines) are\ndropped. Returns ALL rows including the header — the caller decides whether to\nskip it.\n\n    from csv import parse, read\n    var rows = read(\"statement.csv\")     # List[List[String]]\n    var rows2 = parse(text)              # parse an in-memory String\n\nOriginally part of millrace/dacular's vault readers; extracted so any project\ncan reuse it.",
+   "functions": [
+    {
+     "name": "parse",
+     "overloads": [
+      {
+       "signature": "def parse(text: String) -> List[List[String]]",
+       "summary": "Parse CSV `text` into rows of string fields (RFC-4180)."
+      }
+     ]
+    },
+    {
+     "name": "read",
+     "overloads": [
+      {
+       "signature": "def read(path: String) -> List[List[String]]",
+       "summary": "Read the file at `path` and `parse` it."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,182 @@
+{
+ "tin": "docxtotext",
+ "version": "0.2.0",
+ "rev": "74749fa3c197b7e98693886d659cf0846238c723",
+ "package": "docxtotext",
+ "path": "src/docxtotext",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`docxtotext` — extract plain text from a Microsoft Word .docx document (Office Open XML), from scratch in Mojo.",
+ "description": "Pipeline:\n  1. The .docx is a ZIP archive. Parse it (End-Of-Central-Directory → central\n     directory → local file headers) and extract the `word/document.xml` entry.\n     Each ZIP entry is STORED (method 0, bytes verbatim) or DEFLATE (method 8,\n     inflated via deflate.mojo — ZIP uses RAW deflate, no zlib header).\n  2. Scan that XML for the run text: concatenate every `<w:t>…</w:t>`, emit a\n     newline at each `</w:p>` (paragraph end), a tab for `<w:tab/>`, a newline\n     for `<w:br/>` / `<w:cr/>`, and unescape XML entities. We also append the\n     text of any `word/header*.xml` / `word/footer*.xml` parts.\n\nScope (v1): the modern `.docx` (OOXML) format only. Legacy binary `.doc`\n(OLE2 / Compound File Binary) is NOT handled — that is a separate follow-up\n(see README). No styles/numbering rendering, no field evaluation, no images.\n\nMirrors pdftotext.mojo/src/pdf.mojo: same `read_file` / `extract_text` public\nshape, the `Buf` byte-buffer helper, and the same byte-scan style — so wiring\nthis into vault/core/src/readers.mojo next to `pdf_text` is trivial.",
+ "modules": [
+  {
+   "path": "docxtotext",
+   "summary": "`docxtotext` — extract plain text from a Microsoft Word .docx document (Office Open XML), from scratch in Mojo.",
+   "description": "Pipeline:\n  1. The .docx is a ZIP archive. Parse it (End-Of-Central-Directory → central\n     directory → local file headers) and extract the `word/document.xml` entry.\n     Each ZIP entry is STORED (method 0, bytes verbatim) or DEFLATE (method 8,\n     inflated via deflate.mojo — ZIP uses RAW deflate, no zlib header).\n  2. Scan that XML for the run text: concatenate every `<w:t>…</w:t>`, emit a\n     newline at each `</w:p>` (paragraph end), a tab for `<w:tab/>`, a newline\n     for `<w:br/>` / `<w:cr/>`, and unescape XML entities. We also append the\n     text of any `word/header*.xml` / `word/footer*.xml` parts.\n\nScope (v1): the modern `.docx` (OOXML) format only. Legacy binary `.doc`\n(OLE2 / Compound File Binary) is NOT handled — that is a separate follow-up\n(see README). No styles/numbering rendering, no field evaluation, no images.\n\nMirrors pdftotext.mojo/src/pdf.mojo: same `read_file` / `extract_text` public\nshape, the `Buf` byte-buffer helper, and the same byte-scan style — so wiring\nthis into vault/core/src/readers.mojo next to `pdf_text` is trivial.",
+   "structs": [
+    {
+     "name": "Buf",
+     "signature": "struct Buf",
+     "summary": "An output buffer over `List[UInt8]` so `+=` is amortized O(1). Mojo's `String +=` reallocates per append — O(n^2) on the per-run text hot path. (Same helper as pdftotext.mojo/src/pdf.mojo.).",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "List[UInt8]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "__iadd__",
+       "overloads": [
+        {
+         "signature": "def __iadd__(mut self, s: String)"
+        }
+       ]
+      },
+      {
+       "name": "append_byte",
+       "overloads": [
+        {
+         "signature": "def append_byte(mut self, b: UInt8)"
+        }
+       ]
+      },
+      {
+       "name": "append_bytes",
+       "overloads": [
+        {
+         "signature": "def append_bytes(mut self, b: List[UInt8])"
+        }
+       ]
+      },
+      {
+       "name": "last_byte",
+       "overloads": [
+        {
+         "signature": "def last_byte(self) -> Int",
+         "summary": "Last byte, or -1 if empty (trailing newline dedupe)."
+        }
+       ]
+      },
+      {
+       "name": "to_string",
+       "overloads": [
+        {
+         "signature": "def to_string(self) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ZipEntry",
+     "signature": "struct ZipEntry",
+     "summary": "One central-directory record we care about: name + where/how its data is.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "name",
+       "type": "String"
+      },
+      {
+       "name": "method",
+       "type": "Int"
+      },
+      {
+       "name": "comp_size",
+       "type": "Int"
+      },
+      {
+       "name": "uncomp_size",
+       "type": "Int"
+      },
+      {
+       "name": "local_header_off",
+       "type": "Int"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "parse_central_directory",
+     "overloads": [
+      {
+       "signature": "def parse_central_directory(data: List[UInt8]) -> List[ZipEntry]",
+       "summary": "Parse the ZIP central directory into entries. Locates the End-Of-Central-Directory record (sig 0x06054b50) by scanning backwards, then walks the central-directory file headers (sig 0x02014b50)."
+      }
+     ]
+    },
+    {
+     "name": "extract_entry",
+     "overloads": [
+      {
+       "signature": "def extract_entry(data: List[UInt8], e: ZipEntry) -> List[UInt8]",
+       "summary": "Decompress one ZIP entry. The central-directory record points at the local file header (sig 0x04034b50); the data follows the header + its own name/extra fields (these can differ in length from the CD copy). STORED (method 0) is copied verbatim; DEFLATE (method 8) is raw-inflated."
+      }
+     ]
+    },
+    {
+     "name": "read_zip_member",
+     "overloads": [
+      {
+       "signature": "def read_zip_member(data: List[UInt8], name: String) -> List[UInt8]",
+       "summary": "Decompressed bytes of the named ZIP member, or empty if absent."
+      }
+     ]
+    },
+    {
+     "name": "extract_text_from_xml",
+     "overloads": [
+      {
+       "signature": "def extract_text_from_xml(xml: List[UInt8]) -> String",
+       "summary": "Pull document text from one OOXML part (`word/document.xml`, header, or footer). Concatenate `<w:t>…</w:t>` run text; `</w:p>` → newline; `<w:tab/>` → tab; `<w:br/>` / `<w:cr/>` → newline. XML entities are unescaped. A focused tag scanner (no full XML parser), in the spirit of pdf.mojo.",
+       "description": "`<w:t>` may carry `xml:space=\"preserve\"` and arbitrary attributes, so we\ncopy the raw text from `>` to the next `<` verbatim (whitespace preserved)."
+      }
+     ]
+    },
+    {
+     "name": "extract_text",
+     "overloads": [
+      {
+       "signature": "def extract_text(data: List[UInt8]) -> String",
+       "summary": "Top level: parse the .docx ZIP, extract `word/document.xml` (required), then append any `word/header*.xml` / `word/footer*.xml` parts, and pull the text from each. Returns the document's plain text."
+      }
+     ]
+    },
+    {
+     "name": "read_file",
+     "overloads": [
+      {
+       "signature": "def read_file(path: String) -> List[UInt8]",
+       "summary": "Read a file as raw bytes."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,267 @@
+{
+ "tin": "pdftotext",
+ "version": "0.2.0",
+ "rev": "de20f8245252d6971fe0acb3e68bc6c89fbc91fc",
+ "package": "pdftotext",
+ "path": "src/pdftotext",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "`pdftotext` — extract text from a PDF document (v1, from scratch in Mojo).",
+ "description": "Pipeline:\n  1. Scan the file for `stream … endstream` objects.\n  2. Inflate the ones marked `/FlateDecode` (via deflate.mojo); pass others through.\n  3. From each *content* stream (those containing `BT`), pull the shown strings —\n     literal `(…)` and hex `<…>` operands of the text operators — inserting line\n     breaks on the positioning operators (Td/TD/Tm/T*/'/\").\n\nScope (v1): born-digital PDFs whose content streams are uncompressed or\nFlateDecode, with text in WinAnsi/Latin-1-ish single-byte encodings. NOT yet:\nxref/page-tree-accurate stream selection, `/ToUnicode` CMaps, CID/Type0 fonts,\nLZW/ASCII85 filters, encrypted PDFs, OCR. Those are the next phases — see README.",
+ "modules": [
+  {
+   "path": "pdftotext",
+   "summary": "`pdftotext` — extract text from a PDF document (v1, from scratch in Mojo).",
+   "description": "Pipeline:\n  1. Scan the file for `stream … endstream` objects.\n  2. Inflate the ones marked `/FlateDecode` (via deflate.mojo); pass others through.\n  3. From each *content* stream (those containing `BT`), pull the shown strings —\n     literal `(…)` and hex `<…>` operands of the text operators — inserting line\n     breaks on the positioning operators (Td/TD/Tm/T*/'/\").\n\nScope (v1): born-digital PDFs whose content streams are uncompressed or\nFlateDecode, with text in WinAnsi/Latin-1-ish single-byte encodings. NOT yet:\nxref/page-tree-accurate stream selection, `/ToUnicode` CMaps, CID/Type0 fonts,\nLZW/ASCII85 filters, encrypted PDFs, OCR. Those are the next phases — see README.",
+   "structs": [
+    {
+     "name": "Buf",
+     "signature": "struct Buf",
+     "summary": "An output buffer over `List[UInt8]` so `+=` is amortized O(1). Mojo's `String +=` reallocates per append — O(n^2) on the per-glyph text hot path, which hung extraction for minutes on large / per-glyph-positioned PDFs.",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "List[UInt8]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "__iadd__",
+       "overloads": [
+        {
+         "signature": "def __iadd__(mut self, s: String)"
+        }
+       ]
+      },
+      {
+       "name": "last_byte",
+       "overloads": [
+        {
+         "signature": "def last_byte(self) -> Int",
+         "summary": "Last byte, or -1 if empty (trailing space/newline dedupe)."
+        }
+       ]
+      },
+      {
+       "name": "to_string",
+       "overloads": [
+        {
+         "signature": "def to_string(self) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ObjMap",
+     "signature": "struct ObjMap",
+     "summary": "Object number -> byte offset of its body (just after `N G obj`). Built by scanning for `obj` keywords — robust to a broken/absent xref, and avoids parsing xref *streams*. (Objects inside compressed /ObjStm are not seen — a later phase.).",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "nums",
+       "type": "List[Int]"
+      },
+      {
+       "name": "offs",
+       "type": "List[Int]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "get",
+       "overloads": [
+        {
+         "signature": "def get(self, num: Int) -> Int"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Font",
+     "signature": "struct Font",
+     "summary": "A font's character-code -> Unicode-text map (from its /ToUnicode CMap). An empty map means decode bytes as Latin-1 — correct for base-14 WinAnsi fonts, where the byte already IS the character.",
+     "traits": [
+      "Copyable",
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "code_len",
+       "type": "Int"
+      },
+      {
+       "name": "map",
+       "type": "Dict[Int, String]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "has_map",
+       "overloads": [
+        {
+         "signature": "def has_map(self) -> Bool"
+        }
+       ]
+      },
+      {
+       "name": "decode",
+       "overloads": [
+        {
+         "signature": "def decode(self, raw: List[UInt8]) -> String"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "FontTable",
+     "signature": "struct FontTable",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "names",
+       "type": "List[String]"
+      },
+      {
+       "name": "fonts",
+       "type": "List[Font]"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self)"
+        }
+       ]
+      },
+      {
+       "name": "get",
+       "overloads": [
+        {
+         "signature": "def get(self, name: String) -> Int"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "decode_streams",
+     "overloads": [
+      {
+       "signature": "def decode_streams(data: List[UInt8]) -> List[List[UInt8]]",
+       "summary": "Return the decoded bytes of every content stream (those containing `BT`), inflating `/FlateDecode` streams via deflate.mojo."
+      }
+     ]
+    },
+    {
+     "name": "extract_content",
+     "overloads": [
+      {
+       "signature": "def extract_content(content: List[UInt8]) -> String",
+       "summary": "Latin-1 text from one content stream (no font map). Kept for the no-resources case + tests."
+      }
+     ]
+    },
+    {
+     "name": "decode_object_stream",
+     "overloads": [
+      {
+       "signature": "def decode_object_stream(data: List[UInt8], omap: ObjMap, objnum: Int) -> List[UInt8]",
+       "summary": "Decoded bytes of object `objnum`'s stream (inflating /FlateDecode)."
+      }
+     ]
+    },
+    {
+     "name": "page_objs",
+     "overloads": [
+      {
+       "signature": "def page_objs(data: List[UInt8], omap: ObjMap) -> List[Int]",
+       "summary": "Object numbers of the page leaves, in object-number order (a good proxy for reading order; the page-tree /Kids order is a refinement for later)."
+      }
+     ]
+    },
+    {
+     "name": "page_content",
+     "overloads": [
+      {
+       "signature": "def page_content(data: List[UInt8], omap: ObjMap, page_num: Int) -> List[UInt8]",
+       "summary": "Concatenated decoded content streams for one page."
+      }
+     ]
+    },
+    {
+     "name": "build_fonts",
+     "overloads": [
+      {
+       "signature": "def build_fonts(data: List[UInt8], omap: ObjMap, page_num: Int) -> FontTable",
+       "summary": "Map each font name in the page's `/Resources /Font` dict to its loaded Font. v1 handles an inline `/Font << /Fx N G R … >>` (indirect /Resources is a TODO)."
+      }
+     ]
+    },
+    {
+     "name": "extract_text",
+     "overloads": [
+      {
+       "signature": "def extract_text(data: List[UInt8]) -> String",
+       "summary": "Top level: walk the object map to the page leaves, decode each page's /Contents, and extract its text through that page's fonts (applying /ToUnicode). Falls back to the stream-scan heuristic if no pages are found."
+      }
+     ]
+    },
+    {
+     "name": "extract_text_layout",
+     "overloads": [
+      {
+       "signature": "def extract_text_layout(data: List[UInt8]) -> String",
+       "summary": "Like `extract_text`, but LAYOUT-PRESERVING: each page's runs are regrouped into visual rows (by y) and aligned left-to-right (by x), so table columns — a statement's date / description / amount / running-balance — stay on one line. Used by the indexer's transaction extraction; `extract_text` (stream order) still backs chunking/search."
+      }
+     ]
+    },
+    {
+     "name": "read_file",
+     "overloads": [
+      {
+       "signature": "def read_file(path: String) -> List[UInt8]",
+       "summary": "Read a file as raw bytes."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
