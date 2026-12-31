@@ -1,5 +1,5 @@
 ---
-checked: 0.2.1
+checked: 0.3.0
 ---
 
 ## What it's for
@@ -15,7 +15,7 @@ pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.m
 pixi add "mojo-compiler==1.3.0" "https://forge.mojolang.org::evloop"
 ```
 
-It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly Mojo 1.3.0. It brings [libc](/s/libc), and OpenSSL 3 from conda-forge, which it loads at the first TLS connection.
+It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly Mojo 1.3.0. It brings [libc](/s/libc) and [tls](/s/tls), which loads OpenSSL 3 from conda-forge at the first TLS connection.
 
 ## Quick start
 
@@ -59,10 +59,23 @@ trait Future(Deinitable, Movable):
 | `Sleep`, `Timeout[F]` | Timers |
 | `Offload[J: Job]` | A blocking call on a thread of its own, awaited like the rest |
 | `evloop.net` | `Connect`, `ConnectHost`, `TcpStream`, `WriteAll`, `ReadToEnd`, `TcpListener`, `Accept`, `Resolve` |
-| `evloop.tls` | `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsConnect`, `TlsAccept`; TLS 1.2 or newer |
+| `evloop.tls` | `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsConnect`, `TlsAccept`; TLS 1.2 or newer, through [tls](/s/tls) |
 | `evloop.http` | `HttpCall`, `HttpPool`, `HttpRequest`, `HttpResponse` |
 
 [AGENTS.md](https://github.com/magmalake/evloop.mojo/blob/main/AGENTS.md) in the repository is the guide to writing futures of your own.
+
+## TLS
+
+`https` URLs need no setup: the certificate and host name are checked by default. For ALPN, a client certificate or TLS 1.3 only, make the settings with the [tls](/s/tls) package and pass them to evloop's connector:
+
+```mojo
+import tls
+from evloop.tls import TlsConnector
+
+var connector = TlsConnector(tls.TlsConnector(alpn=["http/1.1"], min_version=tls.TLS_1_3))
+```
+
+Add `allow_truncation=True` there for HTTP servers that close without TLS's closing message; evloop's own settings already accept that. `TlsStream.session()` tells what was agreed. Before 0.3.0 evloop had its own OpenSSL binding; code that makes a `TlsStream` itself now passes it a `TlsConnector` or `TlsAcceptor`, and a build with `-I evloop.mojo/src` needs `-I tls.mojo/src` too.
 
 ## Limits
 

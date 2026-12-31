@@ -1,7 +1,7 @@
 {
  "tin": "tls",
- "version": "0.2.0",
- "rev": "b89c2eb2a819f11dfeb791db0a82cfa0de8cc116",
+ "version": "0.2.2",
+ "rev": "2735e327be753ff297a2e58646c8c196803c73ff",
  "package": "tls",
  "path": "src/tls",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -306,8 +306,8 @@
        "overloads": [
         {
          "signature": "def write(mut self, data: Span[UInt8]) -> Int",
-         "summary": "Encrypt and send bytes from `data`, possibly not all of them.",
-         "raises": "If the connection fails."
+         "summary": "Encrypt and send bytes from `data`, at most 64 KB in one call.",
+         "raises": "If the connection fails. If that is because the peer stopped\nreceiving, `read` still returns what it sent before, such as a\nserver's reason for refusing a large upload."
         }
        ]
       },
