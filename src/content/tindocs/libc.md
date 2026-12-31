@@ -4,7 +4,12 @@ checked: 0.1.3
 
 ## What it's for
 
-Mojo accepts one signature per C symbol in a program. If one library declares `send` with a pointer and another with an `Int` address, a program that uses both doesn't build:
+**In a Mojo program, each C function can be declared only one way.** Every `external_call` of the same function, in your code and in all the libraries you use, has to give it the same signature. These two are fine apart, and don't build together:
+
+```mojo
+external_call["getpid", c_int]()    # in one library
+external_call["getpid", Int]()      # in another
+```
 
 ```
 error: existing function with conflicting signature

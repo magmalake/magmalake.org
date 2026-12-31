@@ -1,0 +1,404 @@
+{
+ "tin": "tls",
+ "version": "0.1.0",
+ "rev": "43a733b13dfca9cfc56e1d077e27d0447e3b05ab",
+ "package": "tls",
+ "path": "src/tls",
+ "mojo": "Mojo 1.3.0 (421b1046)",
+ "summary": "TLS 1.2 and 1.3, client and server, over the OpenSSL library.",
+ "description": "- `TlsConnector`: client settings (trusted CAs, ALPN, client certificate).\n- `TlsAcceptor`: server settings (certificate and key, ALPN, client CAs).\n- `TlsSession`: one connection, over a file descriptor or bytes in memory.",
+ "modules": [
+  {
+   "path": "tls",
+   "summary": "TLS 1.2 and 1.3, client and server, over the OpenSSL library.",
+   "description": "- `TlsConnector`: client settings (trusted CAs, ALPN, client certificate).\n- `TlsAcceptor`: server settings (certificate and key, ALPN, client CAs).\n- `TlsSession`: one connection, over a file descriptor or bytes in memory."
+  },
+  {
+   "path": "tls.context",
+   "summary": "Settings shared by many connections: `TlsConnector` and `TlsAcceptor`.",
+   "aliases": [
+    {
+     "name": "TLS_1_2",
+     "value": "TLS1_2_VERSION",
+     "summary": "For `min_version`: TLS 1.2, the default and the lowest supported."
+    },
+    {
+     "name": "TLS_1_3",
+     "value": "TLS1_3_VERSION",
+     "summary": "For `min_version`: TLS 1.3 only."
+    }
+   ],
+   "structs": [
+    {
+     "name": "Context",
+     "signature": "struct Context",
+     "summary": "An `SSL_CTX` and the library it came from.",
+     "traits": [
+      "Movable"
+     ],
+     "fields": [
+      {
+       "name": "lib",
+       "type": "OpenSsl"
+      },
+      {
+       "name": "ctx",
+       "type": "CPtr"
+      },
+      {
+       "name": "verify",
+       "type": "Bool"
+      }
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, *, server: Bool, verify: Bool, min_version: Int, allow_truncation: Bool)"
+        }
+       ]
+      },
+      {
+       "name": "__deinit__",
+       "overloads": [
+        {
+         "signature": "def __deinit__(deinit self)"
+        }
+       ]
+      },
+      {
+       "name": "trust",
+       "overloads": [
+        {
+         "signature": "def trust(self, ca_file: String)",
+         "summary": "Trust the CAs in `ca_file`, or OpenSSL's default ones for \"\"."
+        }
+       ]
+      },
+      {
+       "name": "identify",
+       "overloads": [
+        {
+         "signature": "def identify(self, cert_file: String, key_file: String)",
+         "summary": "Use this certificate chain and its private key (PEM files)."
+        }
+       ]
+      },
+      {
+       "name": "offer_alpn",
+       "overloads": [
+        {
+         "signature": "def offer_alpn(self, protocols: List[String])",
+         "summary": "Client: offer these protocols."
+        }
+       ]
+      },
+      {
+       "name": "select_alpn",
+       "overloads": [
+        {
+         "signature": "def select_alpn(mut self, protocols: List[String])",
+         "summary": "Server: choose among these protocols, in this order."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "TlsConnector",
+     "signature": "struct TlsConnector",
+     "summary": "Client settings. Make one and reuse it: copies are cheap and share it.",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, *, ca_file: String = \"\", verify: Bool = True, alpn: List[String] = List(), cert_file: String = \"\", key_file: String = \"\", min_version: Int = Int(771), allow_truncation: Bool = False)",
+         "summary": "Load the client settings.",
+         "args": [
+          {
+           "name": "ca_file",
+           "doc": "A PEM file of the CAs to trust. By default OpenSSL's own:\n    the environment's `ca-certificates`, or what `SSL_CERT_FILE`\n    and `SSL_CERT_DIR` name."
+          },
+          {
+           "name": "verify",
+           "doc": "`False` accepts any certificate for any host, which gives\n    no protection from an attacker on the network. For tests."
+          },
+          {
+           "name": "alpn",
+           "doc": "Application protocols to offer, best first, such as\n    `[\"h2\", \"http/1.1\"]`."
+          },
+          {
+           "name": "cert_file",
+           "doc": "A PEM certificate chain, for servers that ask for one."
+          },
+          {
+           "name": "key_file",
+           "doc": "Its unencrypted PEM private key."
+          },
+          {
+           "name": "min_version",
+           "doc": "`TLS_1_2` or `TLS_1_3`."
+          },
+          {
+           "name": "allow_truncation",
+           "doc": "Treat a connection that ends without the TLS\n    closing message as a normal end. Some servers do this; set it\n    only if your protocol can tell that a message is incomplete."
+          }
+         ],
+         "raises": "If OpenSSL or one of the files can't be loaded."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "TlsAcceptor",
+     "signature": "struct TlsAcceptor",
+     "summary": "Server settings. Make one and reuse it: copies are cheap and share it.",
+     "traits": [
+      "Copyable",
+      "ImplicitlyCopyable",
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, *, cert_file: String, key_file: String, alpn: List[String] = List(), client_ca_file: String = \"\", min_version: Int = Int(771), allow_truncation: Bool = False)",
+         "summary": "Load the server settings.",
+         "args": [
+          {
+           "name": "cert_file",
+           "doc": "The server's PEM certificate chain, its own first."
+          },
+          {
+           "name": "key_file",
+           "doc": "Its unencrypted PEM private key."
+          },
+          {
+           "name": "alpn",
+           "doc": "Application protocols to accept, best first. A client that\n    offers only others is refused; one that offers none is not."
+          },
+          {
+           "name": "client_ca_file",
+           "doc": "When given, clients must present a certificate\n    signed by a CA in this PEM file."
+          },
+          {
+           "name": "min_version",
+           "doc": "`TLS_1_2` or `TLS_1_3`."
+          },
+          {
+           "name": "allow_truncation",
+           "doc": "As for `TlsConnector`."
+          }
+         ],
+         "raises": "If OpenSSL or one of the files can't be loaded."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tls.session",
+   "summary": "One TLS connection: `TlsSession`.",
+   "aliases": [
+    {
+     "name": "TLS_WANT_READ",
+     "value": "Int(-1)",
+     "summary": "More bytes are needed from the peer: wait for the file descriptor to be readable, or `feed` the session."
+    },
+    {
+     "name": "TLS_WANT_WRITE",
+     "value": "Int(-2)",
+     "summary": "The file descriptor's send buffer is full: wait for it to be writable."
+    }
+   ],
+   "structs": [
+    {
+     "name": "TlsSession",
+     "signature": "struct TlsSession",
+     "summary": "One TLS connection, over a file descriptor or over bytes in memory.",
+     "description": "The session does no waiting, so it fits any event loop, thread or blocking\nsocket. Each call either makes progress or returns `TLS_WANT_READ` or\n`TLS_WANT_WRITE`; do what it asks, then make the same call again.\n\n- **File descriptor** (`fd=`): OpenSSL reads and writes the socket. The\n  session borrows the descriptor and never closes it. Call\n  `ignore_sigpipe` when your program starts: without it, a peer that goes\n  away can end the program, during a read as well as a write.\n- **Memory** (no `fd`): you move the bytes. Pass what you receive to\n  `feed`, and send what `take_output` returns after every call, including\n  calls that raise, because the alert that tells the peer why is in there.\n\nOpenSSL can hold decrypted bytes that the descriptor no longer reports as\nreadable, so call `read` until it returns `TLS_WANT_READ` before waiting.\n\nUse a session from one thread at a time.",
+     "traits": [
+      "Movable"
+     ],
+     "functions": [
+      {
+       "name": "__init__",
+       "overloads": [
+        {
+         "signature": "def __init__(out self, connector: TlsConnector, host: String, *, fd: Optional[Int] = None)",
+         "summary": "Start a client session.",
+         "args": [
+          {
+           "name": "connector",
+           "doc": "The client settings."
+          },
+          {
+           "name": "host",
+           "doc": "The server's DNS name or IP address. The certificate must\n    be valid for it. A DNS name is also sent to the server (SNI)."
+          },
+          {
+           "name": "fd",
+           "doc": "A connected stream socket; leave out to move the bytes\n    yourself."
+          }
+         ],
+         "raises": "If `host` is empty while the connector verifies certificates."
+        },
+        {
+         "signature": "def __init__(out self, acceptor: TlsAcceptor, *, fd: Optional[Int] = None)",
+         "summary": "Start a server session.",
+         "args": [
+          {
+           "name": "acceptor",
+           "doc": "The server settings."
+          },
+          {
+           "name": "fd",
+           "doc": "An accepted stream socket; leave out to move the bytes\n    yourself."
+          }
+         ]
+        },
+        {
+         "signature": "def __init__(out self, ctx: ArcPointer[Context], fd: Optional[Int])"
+        }
+       ]
+      },
+      {
+       "name": "__deinit__",
+       "overloads": [
+        {
+         "signature": "def __deinit__(deinit self)"
+        }
+       ]
+      },
+      {
+       "name": "handshake",
+       "overloads": [
+        {
+         "signature": "def handshake(mut self) -> Int",
+         "summary": "Advance the handshake.",
+         "raises": "If it fails, for example because the certificate isn't trusted."
+        }
+       ]
+      },
+      {
+       "name": "read",
+       "overloads": [
+        {
+         "signature": "def read(mut self, buf: Span[UInt8]) -> Int",
+         "summary": "Read decrypted bytes into `buf`.",
+         "raises": "If the connection fails, or ends without the TLS closing message,\nwhich is how a cut-off reply looks (see `allow_truncation`)."
+        }
+       ]
+      },
+      {
+       "name": "write",
+       "overloads": [
+        {
+         "signature": "def write(mut self, data: Span[UInt8]) -> Int",
+         "summary": "Encrypt and send bytes from `data`, possibly not all of them.",
+         "raises": "If the connection fails."
+        }
+       ]
+      },
+      {
+       "name": "close",
+       "overloads": [
+        {
+         "signature": "def close(mut self) -> Int",
+         "summary": "Tell the peer that no more data will be sent (`close_notify`).",
+         "description": "This doesn't wait for the peer's own closing message, and doesn't\nclose the socket. After a failed call or an unfinished handshake it\ndoes nothing."
+        }
+       ]
+      },
+      {
+       "name": "feed",
+       "overloads": [
+        {
+         "signature": "def feed(mut self, data: Span[UInt8])",
+         "summary": "Hand over bytes received from the peer (memory sessions only)."
+        }
+       ]
+      },
+      {
+       "name": "feed_eof",
+       "overloads": [
+        {
+         "signature": "def feed_eof(mut self)",
+         "summary": "Say that the peer closed the transport (memory sessions only)."
+        }
+       ]
+      },
+      {
+       "name": "take_output",
+       "overloads": [
+        {
+         "signature": "def take_output(mut self) -> List[UInt8]",
+         "summary": "Take the bytes to send to the peer (memory sessions only)."
+        }
+       ]
+      },
+      {
+       "name": "version",
+       "overloads": [
+        {
+         "signature": "def version(self) -> String",
+         "summary": "The protocol version, such as \"TLSv1.3\"."
+        }
+       ]
+      },
+      {
+       "name": "cipher",
+       "overloads": [
+        {
+         "signature": "def cipher(self) -> String",
+         "summary": "The cipher suite's OpenSSL name; \"\" before the handshake."
+        }
+       ]
+      },
+      {
+       "name": "alpn",
+       "overloads": [
+        {
+         "signature": "def alpn(self) -> String",
+         "summary": "The application protocol agreed on, such as \"h2\"; \"\" if none."
+        }
+       ]
+      },
+      {
+       "name": "server_name",
+       "overloads": [
+        {
+         "signature": "def server_name(self) -> String",
+         "summary": "The DNS name the client asked for (SNI); \"\" if it sent none."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "functions": [
+    {
+     "name": "ignore_sigpipe",
+     "overloads": [
+      {
+       "signature": "def ignore_sigpipe()",
+       "summary": "Make writing to a closed socket an error instead of a fatal signal.",
+       "description": "OpenSSL writes to sockets with `write(2)`, which sends the process\n`SIGPIPE` when the peer is gone, and that ends it by default. This changes\nthe setting for the whole process, so it is yours to call, once, at the\nstart. Sessions that work in memory don't need it."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
