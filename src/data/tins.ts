@@ -557,10 +557,10 @@ export const tins: Tin[] = [
     short: "TLS 1.2 and 1.3 · OpenSSL",
     pkg: "tls",
     repo: "https://github.com/magmalake/tls.mojo",
-    version: "0.1.0",
+    version: "0.1.1",
     mojo: "1.3.0",
     status: "forge",
-    forge: { pkg: "tls", version: "0.1.0", mojo: "1.3.0" },
+    forge: { pkg: "tls", version: "0.1.1", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "TLS 1.2 and 1.3 for Mojo, client and server, over the OpenSSL library, on a socket you already have or on bytes in memory. No C to build and no async runtime.",
