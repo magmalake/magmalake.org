@@ -1,7 +1,7 @@
 {
  "tin": "libc",
- "version": "0.1.3",
- "rev": "b45deb4b678e0a38c4a07da2bac9bcc454733395",
+ "version": "0.1.4",
+ "rev": "ac156292eb0c725b2d4d34356f98d31cdce30a61",
  "package": "libc",
  "path": "src/libc",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -14,8 +14,89 @@
    "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes. New ones are only added, so a package\ncan depend on a range of versions."
   },
   {
+   "path": "libc.dirent",
+   "summary": "Reading directories: dirent.h.",
+   "aliases": [
+    {
+     "name": "DirPtr",
+     "value": "MutPointer[NoneType, MutUnsafeUntrackedOrigin]",
+     "summary": "C's `DIR *`."
+    }
+   ],
+   "functions": [
+    {
+     "name": "opendir",
+     "overloads": [
+      {
+       "signature": "def opendir(path: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]"
+      }
+     ]
+    },
+    {
+     "name": "readdir",
+     "overloads": [
+      {
+       "signature": "def readdir(dir: DirPtr) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`readdir(3)`: the next `struct dirent`, or `None` at the end. It is valid until the next call. The name, a C string, is at byte 19 on Linux and 21 on macOS."
+      }
+     ]
+    },
+    {
+     "name": "closedir",
+     "overloads": [
+      {
+       "signature": "def closedir(dir: DirPtr) -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.dlfcn",
+   "summary": "Loaded libraries: dlfcn.h.",
+   "functions": [
+    {
+     "name": "dlsym",
+     "overloads": [
+      {
+       "signature": "def dlsym[o: MutOrigin, //](handle: Optional[Pointer[NoneType, o]], name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)`. `None` is NULL."
+      },
+      {
+       "signature": "def dlsym(name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)` in the default scope, `RTLD_DEFAULT`: the program and the libraries it loaded."
+      }
+     ]
+    },
+    {
+     "name": "dladdr",
+     "overloads": [
+      {
+       "signature": "def dladdr[T: AnyType, I: AnyType, //](address: ImmPointer[T], info: MutPointer[I]) -> c_int",
+       "summary": "`dladdr(3)`: which library holds `address`. Returns 0 if none does. `info` is a `Dl_info`, four addresses: the file's name, where it is loaded, the nearest symbol's name, and that symbol."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.errno",
+   "summary": "The error of the last call: errno.h.",
+   "functions": [
+    {
+     "name": "errno_location",
+     "overloads": [
+      {
+       "signature": "def errno_location() -> MutPointer[Int32, MutUnsafeUntrackedOrigin]",
+       "summary": "Where this thread's `errno` is: `__errno_location` on Linux and `__error` on macOS. The standard library's `std.ffi.get_errno` reads it too."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "path": "libc.event",
-   "summary": "Readiness: sys/epoll.h, sys/eventfd.h and sys/timerfd.h (Linux), and sys/event.h (macOS).",
+   "summary": "Readiness: sys/epoll.h, sys/eventfd.h, sys/timerfd.h and sys/signalfd.h (Linux), and sys/event.h (macOS).",
    "functions": [
     {
      "name": "epoll_create1",
@@ -85,12 +166,38 @@
        "summary": "`kevent(2)`. `timeout` is a `struct timespec`; `None` waits forever."
       }
      ]
+    },
+    {
+     "name": "kevent64",
+     "overloads": [
+      {
+       "signature": "def kevent64[C: AnyType, E: AnyType, T: AnyType, co: ImmOrigin, eo: MutOrigin, to: ImmOrigin, //](kq: Int32, changes: Optional[Pointer[C, co]], nchanges: Int32, events: Optional[Pointer[E, eo]], nevents: Int32, flags: UInt32, timeout: Optional[Pointer[T, to]]) -> c_int",
+       "summary": "`kevent64(2)`, macOS only: `kevent` with 48-byte events, `struct kevent64_s`."
+      }
+     ]
+    },
+    {
+     "name": "eventfd_write",
+     "overloads": [
+      {
+       "signature": "def eventfd_write(fd: Int32, value: UInt64) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "signalfd",
+     "overloads": [
+      {
+       "signature": "def signalfd[T: AnyType, //](fd: Int32, mask: ImmPointer[T], flags: Int32) -> c_int",
+       "summary": "`signalfd(2)`, Linux only. An `fd` of -1 makes a new one. `mask` is a `sigset_t`, 128 bytes."
+      }
+     ]
     }
    ]
   },
   {
    "path": "libc.file",
-   "summary": "Files and descriptors: unistd.h, fcntl.h, sys/ioctl.h, sys/statvfs.h.",
+   "summary": "Files and descriptors: unistd.h, fcntl.h, sys/stat.h, sys/ioctl.h and sys/statvfs.h.",
    "functions": [
     {
      "name": "open",
@@ -348,12 +455,95 @@
        "signature": "def symlink(target: CStringSpan, path: CStringSpan) -> c_int"
       }
      ]
+    },
+    {
+     "name": "pread",
+     "overloads": [
+      {
+       "signature": "def pread[T: AnyType, //](fd: Int32, buf: MutPointer[T], count: UInt, offset: Scalar[_c_long_dtype()]) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "pwrite",
+     "overloads": [
+      {
+       "signature": "def pwrite[T: AnyType, //](fd: Int32, buf: ImmPointer[T], count: UInt, offset: Scalar[_c_long_dtype()]) -> c_ssize_t"
+      }
+     ]
+    },
+    {
+     "name": "lseek",
+     "overloads": [
+      {
+       "signature": "def lseek(fd: Int32, offset: Scalar[_c_long_dtype()], whence: Int32) -> off_t"
+      }
+     ]
+    },
+    {
+     "name": "fsync",
+     "overloads": [
+      {
+       "signature": "def fsync(fd: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "stat",
+     "overloads": [
+      {
+       "signature": "def stat[T: AnyType, //](path: CStringSpan, buf: MutPointer[T]) -> c_int",
+       "summary": "`stat(2)`. `buf` is a `struct stat`: 144 bytes on Linux x86-64 and macOS, and 128 on Linux arm64. On Linux this calls `__xstat`, as the standard library does: glibc before 2.33 has no `stat` to link to."
+      }
+     ]
+    },
+    {
+     "name": "lstat",
+     "overloads": [
+      {
+       "signature": "def lstat[T: AnyType, //](path: CStringSpan, buf: MutPointer[T]) -> c_int",
+       "summary": "`lstat(2)`: `stat`, for a symbolic link itself."
+      }
+     ]
+    },
+    {
+     "name": "fstat",
+     "overloads": [
+      {
+       "signature": "def fstat[T: AnyType, //](fd: Int32, buf: MutPointer[T]) -> c_int",
+       "summary": "`fstat(2)`: `stat`, for an open file."
+      }
+     ]
+    },
+    {
+     "name": "mkdir",
+     "overloads": [
+      {
+       "signature": "def mkdir(path: CStringSpan, mode: UInt32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "rmdir",
+     "overloads": [
+      {
+       "signature": "def rmdir(path: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "unlinkat",
+     "overloads": [
+      {
+       "signature": "def unlinkat(dir: Int32, path: CStringSpan, flags: Int32) -> c_int"
+      }
+     ]
     }
    ]
   },
   {
    "path": "libc.mach",
-   "summary": "Mach calls, macOS only: mach/mach_host.h and mach/vm_map.h.",
+   "summary": "Mach calls, macOS only: mach/mach_host.h, mach/vm_map.h, mach/task.h and mach/mach_time.h.",
    "description": "A port is a `c_uint`.",
    "functions": [
     {
@@ -399,6 +589,63 @@
        "summary": "`address` is an integer in C too."
       }
      ]
+    },
+    {
+     "name": "mach_absolute_time",
+     "overloads": [
+      {
+       "signature": "def mach_absolute_time() -> UInt64",
+       "summary": "A clock that stops during sleep, in ticks: see `mach_timebase_info`."
+      }
+     ]
+    },
+    {
+     "name": "mach_timebase_info",
+     "overloads": [
+      {
+       "signature": "def mach_timebase_info[T: AnyType, //](info: MutPointer[T]) -> c_int",
+       "summary": "`info` is two `c_uint`s: ticks times the first, divided by the second, are nanoseconds."
+      }
+     ]
+    },
+    {
+     "name": "task_set_exception_ports",
+     "overloads": [
+      {
+       "signature": "def task_set_exception_ports(task: UInt32, mask: UInt32, port: UInt32, behavior: Int32, flavor: Int32) -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.math",
+   "summary": "Numbers: math.h.",
+   "description": "The C library's results, for code that has to match C exactly. `std.math` has\nMojo's own, which work on vectors.",
+   "functions": [
+    {
+     "name": "exp",
+     "overloads": [
+      {
+       "signature": "def exp(x: Float64) -> Float64"
+      }
+     ]
+    },
+    {
+     "name": "pow",
+     "overloads": [
+      {
+       "signature": "def pow(x: Float64, y: Float64) -> Float64"
+      }
+     ]
+    },
+    {
+     "name": "fmod",
+     "overloads": [
+      {
+       "signature": "def fmod(x: Float64, y: Float64) -> Float64"
+      }
+     ]
     }
    ]
   },
@@ -440,6 +687,22 @@
      "overloads": [
       {
        "signature": "def getpagesize() -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "madvise",
+     "overloads": [
+      {
+       "signature": "def madvise[T: AnyType, //](addr: MutPointer[T], length: UInt, advice: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "mprotect",
+     "overloads": [
+      {
+       "signature": "def mprotect[T: AnyType, //](addr: MutPointer[T], length: UInt, prot: Int32) -> c_int"
       }
      ]
     }
@@ -516,7 +779,7 @@
   },
   {
    "path": "libc.process",
-   "summary": "Processes, signals and the system: unistd.h, signal.h, sys/wait.h, sys/resource.h and stdlib.h.",
+   "summary": "Processes and signals: unistd.h, signal.h, sys/wait.h, sys/resource.h and sys/prctl.h.",
    "functions": [
     {
      "name": "fork",
@@ -565,30 +828,6 @@
      "overloads": [
       {
        "signature": "def getppid() -> c_pid_t"
-      }
-     ]
-    },
-    {
-     "name": "gethostname",
-     "overloads": [
-      {
-       "signature": "def gethostname[T: AnyType, //](name: MutPointer[T], len: UInt) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "sysconf",
-     "overloads": [
-      {
-       "signature": "def sysconf(name: Int32) -> c_long"
-      }
-     ]
-    },
-    {
-     "name": "strerror",
-     "overloads": [
-      {
-       "signature": "def strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
       }
      ]
     },
@@ -713,58 +952,11 @@
      ]
     },
     {
-     "name": "setenv",
-     "overloads": [
-      {
-       "signature": "def setenv(name: CStringSpan, value: CStringSpan, overwrite: Int32) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "system",
-     "overloads": [
-      {
-       "signature": "def system(command: CStringSpan) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "getauxval",
-     "overloads": [
-      {
-       "signature": "def getauxval(type: Scalar[_c_long_dtype[True]()]) -> c_ulong",
-       "summary": "`getauxval(3)`, Linux only."
-      }
-     ]
-    },
-    {
      "name": "syscall",
      "overloads": [
       {
        "signature": "def syscall[*Ts: TrivialRegisterPassable](number: Scalar[_c_long_dtype()], *args: *Ts.values) -> c_long",
        "summary": "`syscall(2)`, Linux only. Variadic after `number`."
-      }
-     ]
-    },
-    {
-     "name": "sysctlbyname",
-     "overloads": [
-      {
-       "signature": "def sysctlbyname[T: AnyType, S: AnyType, //](name: CStringSpan, old: MutPointer[T], old_size: MutPointer[S]) -> c_int",
-       "summary": "`sysctlbyname(3)`, macOS only: reads a value. `old_size` is a `size_t`: the room in `old`, then the size written. `old` can't be NULL here: the standard library declares a plain pointer."
-      }
-     ]
-    },
-    {
-     "name": "dlsym",
-     "overloads": [
-      {
-       "signature": "def dlsym[o: MutOrigin, //](handle: Optional[Pointer[NoneType, o]], name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
-       "summary": "`dlsym(3)`. `None` is NULL."
-      },
-      {
-       "signature": "def dlsym(name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
-       "summary": "`dlsym(3)` in the default scope, `RTLD_DEFAULT`: the program and the libraries it loaded."
       }
      ]
     },
@@ -803,33 +995,32 @@
      ]
     },
     {
-     "name": "sched_getaffinity",
+     "name": "raise_",
      "overloads": [
       {
-       "signature": "def sched_getaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: MutPointer[T]) -> c_int",
-       "summary": "`sched_getaffinity(2)`, Linux only."
+       "signature": "def raise_(sig: Int32) -> c_int",
+       "summary": "`raise(3)`. `raise` is a Mojo keyword."
       }
      ]
     },
     {
-     "name": "sched_setaffinity",
+     "name": "sigaltstack",
      "overloads": [
       {
-       "signature": "def sched_setaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: ImmPointer[T]) -> c_int",
-       "summary": "`sched_setaffinity(2)`, Linux only."
-      }
-     ]
-    },
-    {
-     "name": "strtod",
-     "overloads": [
-      {
-       "signature": "def strtod(text: CStringSpan) -> Float64",
-       "summary": "`strtod(3)`, without where the number ended."
+       "signature": "def sigaltstack[T: AnyType, //](stack: ImmPointer[T]) -> c_int",
+       "summary": "`sigaltstack(2)`, without the previous stack. `stack` is a `stack_t`, 24 bytes, whose fields are in a different order on Linux and macOS."
       },
       {
-       "signature": "def strtod[E: AnyType, //](text: CStringSpan, end: MutPointer[E]) -> Float64",
-       "summary": "`strtod(3)`. `end` receives the address after the number."
+       "signature": "def sigaltstack[T: AnyType, O: AnyType, //](stack: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "prctl",
+     "overloads": [
+      {
+       "signature": "def prctl[*Ts: TrivialRegisterPassable](option: Int32, *args: *Ts.values) -> c_int",
+       "summary": "`prctl(2)`, Linux only. Variadic after `option`: `c_ulong`s or pointers."
       }
      ]
     }
@@ -837,7 +1028,7 @@
   },
   {
    "path": "libc.pthread",
-   "summary": "Threads: pthread.h and sched.h.",
+   "summary": "Threads: pthread.h.",
    "description": "Attributes, mutexes and condition variables are buffers of the platform's\nsize: 64 bytes hold any of them on Linux and macOS.",
    "aliases": [
     {
@@ -848,6 +1039,10 @@
     {
      "name": "StartRoutine",
      "value": "def(ThreadArg) thin -> ThreadArg"
+    },
+    {
+     "name": "KeyDestructor",
+     "value": "def(ThreadArg) thin -> None"
     }
    ],
    "functions": [
@@ -1040,10 +1235,188 @@
      ]
     },
     {
+     "name": "pthread_kill",
+     "overloads": [
+      {
+       "signature": "def pthread_kill(thread: UInt64, sig: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_sigmask",
+     "overloads": [
+      {
+       "signature": "def pthread_sigmask[T: AnyType, //](how: Int32, set: ImmPointer[T]) -> c_int",
+       "summary": "`pthread_sigmask(3)`: `sigprocmask` for this thread. Returns the error, and doesn't set `errno`."
+      },
+      {
+       "signature": "def pthread_sigmask[T: AnyType, O: AnyType, //](how: Int32, set: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_key_create",
+     "overloads": [
+      {
+       "signature": "def pthread_key_create(key: MutPointer[Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()]]) -> c_int",
+       "summary": "`pthread_key_create(3)`, without a destructor."
+      },
+      {
+       "signature": "def pthread_key_create(key: MutPointer[Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()]], destructor: def(ThreadArg) thin -> None) -> c_int",
+       "summary": "`pthread_key_create(3)`. `destructor` gets a thread's value when the thread ends, if that isn't NULL."
+      }
+     ]
+    },
+    {
+     "name": "pthread_key_delete",
+     "overloads": [
+      {
+       "signature": "def pthread_key_delete(key: Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_getspecific",
+     "overloads": [
+      {
+       "signature": "def pthread_getspecific(key: Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()]) -> Optional[Pointer[UInt8, MutUnsafeUntrackedOrigin]]",
+       "summary": "`pthread_getspecific(3)`. `None` if this thread hasn't set one."
+      }
+     ]
+    },
+    {
+     "name": "pthread_setspecific",
+     "overloads": [
+      {
+       "signature": "def pthread_setspecific(key: Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()], value: Optional[Pointer[UInt8, MutUnsafeUntrackedOrigin]]) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "pthread_set_qos_class_self_np",
+     "overloads": [
+      {
+       "signature": "def pthread_set_qos_class_self_np(qos: UInt32, priority: Int32) -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.random",
+   "summary": "Random bytes: sys/random.h and stdlib.h.",
+   "functions": [
+    {
+     "name": "getentropy",
+     "overloads": [
+      {
+       "signature": "def getentropy[T: AnyType, //](buf: MutPointer[T], length: UInt) -> c_int",
+       "summary": "`getentropy(3)`, on Linux and macOS. At most 256 bytes a call."
+      }
+     ]
+    },
+    {
+     "name": "getrandom",
+     "overloads": [
+      {
+       "signature": "def getrandom[T: AnyType, //](buf: MutPointer[T], length: UInt, flags: UInt32) -> c_ssize_t",
+       "summary": "`getrandom(2)`, Linux only. Can fill less than `length`."
+      }
+     ]
+    },
+    {
+     "name": "arc4random_buf",
+     "overloads": [
+      {
+       "signature": "def arc4random_buf[T: AnyType, //](buf: MutPointer[T], length: UInt)",
+       "summary": "`arc4random_buf(3)`, macOS only here: on Linux it needs glibc 2.36."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.sched",
+   "summary": "Scheduling: sched.h.",
+   "functions": [
+    {
      "name": "sched_yield",
      "overloads": [
       {
        "signature": "def sched_yield() -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sched_getaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_getaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: MutPointer[T]) -> c_int",
+       "summary": "`sched_getaffinity(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "sched_setaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_setaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: ImmPointer[T]) -> c_int",
+       "summary": "`sched_setaffinity(2)`, Linux only."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.semaphore",
+   "summary": "Named semaphores: semaphore.h.",
+   "aliases": [
+    {
+     "name": "SemPtr",
+     "value": "Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+     "summary": "C's `sem_t *`."
+    }
+   ],
+   "functions": [
+    {
+     "name": "sem_open",
+     "overloads": [
+      {
+       "signature": "def sem_open[*Ts: TrivialRegisterPassable](name: CStringSpan, flags: Int32, *args: *Ts.values) -> SemPtr",
+       "summary": "`sem_open(3)`. Variadic after `flags`: with `O_CREAT`, the mode and the first value, each a `c_int`. It failed if the address is 0 on Linux (`None`) or -1 on macOS (`SEM_FAILED`)."
+      }
+     ]
+    },
+    {
+     "name": "sem_close",
+     "overloads": [
+      {
+       "signature": "def sem_close(sem: SemPtr) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sem_post",
+     "overloads": [
+      {
+       "signature": "def sem_post(sem: SemPtr) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sem_trywait",
+     "overloads": [
+      {
+       "signature": "def sem_trywait(sem: SemPtr) -> c_int",
+       "summary": "`sem_trywait(3)`. Returns -1 if the semaphore is at 0."
+      }
+     ]
+    },
+    {
+     "name": "sem_unlink",
+     "overloads": [
+      {
+       "signature": "def sem_unlink(name: CStringSpan) -> c_int"
       }
      ]
     }
@@ -1240,6 +1613,41 @@
        "summary": "`poll(2)`. Each entry of `fds` is 8 bytes: a `c_int` descriptor, then two `c_short`s, the events wanted and the events seen."
       }
      ]
+    },
+    {
+     "name": "readv",
+     "overloads": [
+      {
+       "signature": "def readv[T: AnyType, //](fd: Int32, iov: ImmPointer[T], iovcnt: Int32) -> c_ssize_t",
+       "summary": "`readv(2)`. `iov` is as for `writev`."
+      }
+     ]
+    },
+    {
+     "name": "recvmsg",
+     "overloads": [
+      {
+       "signature": "def recvmsg[T: AnyType, //](fd: Int32, msg: MutPointer[T], flags: Int32) -> c_ssize_t",
+       "summary": "`recvmsg(2)`. `msg` is a `struct msghdr`, as for `sendmsg`, and receives the address's length and the flags."
+      }
+     ]
+    },
+    {
+     "name": "sendfile",
+     "overloads": [
+      {
+       "signature": "def sendfile(socket: Int32, file: Int32, count: UInt) -> c_ssize_t",
+       "summary": "`sendfile(2)` as Linux has it, from the file's position."
+      },
+      {
+       "signature": "def sendfile[T: AnyType, //](socket: Int32, file: Int32, offset: MutPointer[T], count: UInt) -> c_ssize_t",
+       "summary": "`sendfile(2)` as Linux has it. `offset` is an `off_t`, and receives where it stopped."
+      },
+      {
+       "signature": "def sendfile[T: AnyType, //](file: Int32, socket: Int32, offset: Scalar[_c_long_dtype()], length: MutPointer[T], flags: Int32) -> c_int",
+       "summary": "`sendfile(2)` as macOS has it: the file comes first. `length` is an `off_t`, 0 for all of the file, and receives how much was sent."
+      }
+     ]
     }
    ]
   },
@@ -1321,6 +1729,49 @@
        "summary": "Keeps `fd` open in the child. Only on macOS."
       }
      ]
+    },
+    {
+     "name": "posix_spawnp",
+     "overloads": [
+      {
+       "signature": "def posix_spawnp[P: AnyType, F: AnyType, A: AnyType, T: AnyType, E: AnyType, //](pid: MutPointer[P], file: CStringSpan, actions: ImmPointer[F], attr: ImmPointer[A], argv: ImmPointer[T], envp: ImmPointer[E]) -> c_int",
+       "summary": "`posix_spawnp(3)`: `posix_spawn`, but looks for `file` in `PATH`."
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_adddup2",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_adddup2[T: AnyType, //](actions: MutPointer[T], fd: Int32, new: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_addopen",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_addopen[T: AnyType, //](actions: MutPointer[T], fd: Int32, path: CStringSpan, flags: Int32, mode: UInt32) -> c_int",
+       "summary": "Opens `path` as `fd` in the child."
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_addclose",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_addclose[T: AnyType, //](actions: MutPointer[T], fd: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "posix_spawn_file_actions_addchdir_np",
+     "overloads": [
+      {
+       "signature": "def posix_spawn_file_actions_addchdir_np[T: AnyType, //](actions: MutPointer[T], path: CStringSpan) -> c_int",
+       "summary": "Starts the child in `path`. On Linux it needs glibc 2.29."
+      }
+     ]
     }
    ]
   },
@@ -1375,12 +1826,282 @@
        "signature": "def fwrite[T: AnyType, //](buf: ImmPointer[T], size: UInt, count: UInt, stream: FilePtr) -> c_size_t"
       }
      ]
+    },
+    {
+     "name": "fread",
+     "overloads": [
+      {
+       "signature": "def fread[T: AnyType, //](buf: MutPointer[T], size: UInt, count: UInt, stream: FilePtr) -> c_size_t"
+      }
+     ]
+    },
+    {
+     "name": "fgetc",
+     "overloads": [
+      {
+       "signature": "def fgetc(stream: FilePtr) -> c_int",
+       "summary": "`fgetc(3)`. Returns -1, `EOF`, at the end."
+      }
+     ]
+    },
+    {
+     "name": "getchar",
+     "overloads": [
+      {
+       "signature": "def getchar() -> c_int",
+       "summary": "`getchar(3)`: `fgetc` on standard input."
+      }
+     ]
+    },
+    {
+     "name": "feof",
+     "overloads": [
+      {
+       "signature": "def feof(stream: FilePtr) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "fseek",
+     "overloads": [
+      {
+       "signature": "def fseek(stream: FilePtr, offset: Scalar[_c_long_dtype()], whence: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "ftell",
+     "overloads": [
+      {
+       "signature": "def ftell(stream: FilePtr) -> c_long"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.stdlib",
+   "summary": "Memory, the environment, numbers and leaving: stdlib.h.",
+   "functions": [
+    {
+     "name": "getenv",
+     "overloads": [
+      {
+       "signature": "def getenv(name: CStringSpan) -> Optional[Pointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]]",
+       "summary": "`getenv(3)`. `None` if the variable isn't set. The value belongs to the environment: `setenv` can change or free it."
+      }
+     ]
+    },
+    {
+     "name": "setenv",
+     "overloads": [
+      {
+       "signature": "def setenv(name: CStringSpan, value: CStringSpan, overwrite: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "system",
+     "overloads": [
+      {
+       "signature": "def system(command: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "strtod",
+     "overloads": [
+      {
+       "signature": "def strtod(text: CStringSpan) -> Float64",
+       "summary": "`strtod(3)`, without where the number ended."
+      },
+      {
+       "signature": "def strtod[E: AnyType, //](text: CStringSpan, end: MutPointer[E]) -> Float64",
+       "summary": "`strtod(3)`. `end` receives the address after the number."
+      }
+     ]
+    },
+    {
+     "name": "malloc",
+     "overloads": [
+      {
+       "signature": "def malloc(size: UInt) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`malloc(3)`. `None` if there is no memory. Mojo's own `alloc` is a different allocator: give this back with `libc.free`."
+      }
+     ]
+    },
+    {
+     "name": "calloc",
+     "overloads": [
+      {
+       "signature": "def calloc(count: UInt, size: UInt) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`calloc(3)`: zeroed memory, or `None`."
+      }
+     ]
+    },
+    {
+     "name": "aligned_alloc",
+     "overloads": [
+      {
+       "signature": "def aligned_alloc(alignment: UInt, size: UInt) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`aligned_alloc(3)`. `size` has to be a multiple of `alignment`."
+      }
+     ]
+    },
+    {
+     "name": "free",
+     "overloads": [
+      {
+       "signature": "def free[T: AnyType, //](ptr: MutPointer[T])",
+       "summary": "`free(3)`, for memory from C: `malloc` here, or a C library."
+      }
+     ]
+    },
+    {
+     "name": "exit",
+     "overloads": [
+      {
+       "signature": "def exit(status: Int32) -> Never",
+       "summary": "`exit(3)`: runs the `atexit` functions first, unlike `_exit`."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.string",
+   "summary": "Bytes and C strings: string.h.",
+   "description": "The bytes functions take lengths in bytes, not elements.",
+   "functions": [
+    {
+     "name": "strerror",
+     "overloads": [
+      {
+       "signature": "def strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
+      }
+     ]
+    },
+    {
+     "name": "strlen",
+     "overloads": [
+      {
+       "signature": "def strlen(text: CStringSpan) -> c_size_t"
+      }
+     ]
+    },
+    {
+     "name": "memcpy",
+     "overloads": [
+      {
+       "signature": "def memcpy[T: AnyType, S: AnyType, //](dest: MutPointer[T], src: ImmPointer[S], count: UInt) -> MutPointer[NoneType, MutUnsafeUntrackedOrigin]",
+       "summary": "`memcpy(3)`. Returns `dest`. The two can't overlap."
+      }
+     ]
+    },
+    {
+     "name": "memmove",
+     "overloads": [
+      {
+       "signature": "def memmove[T: AnyType, S: AnyType, //](dest: MutPointer[T], src: ImmPointer[S], count: UInt) -> MutPointer[NoneType, MutUnsafeUntrackedOrigin]",
+       "summary": "`memmove(3)`: `memcpy` for memory that overlaps.",
+       "description": "Mojo refuses two pointers into one value here. To pass them, cast `src` with\n`unsafe_origin_cast[MutUnsafeUntrackedOrigin]()`, and keep the value alive."
+      }
+     ]
+    },
+    {
+     "name": "memset",
+     "overloads": [
+      {
+       "signature": "def memset[T: AnyType, //](dest: MutPointer[T], value: Int32, count: UInt) -> MutPointer[NoneType, MutUnsafeUntrackedOrigin]"
+      }
+     ]
+    },
+    {
+     "name": "memcmp",
+     "overloads": [
+      {
+       "signature": "def memcmp[T: AnyType, S: AnyType, //](a: ImmPointer[T], b: ImmPointer[S], count: UInt) -> c_int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.system",
+   "summary": "The machine and its settings: unistd.h, sys/utsname.h, sys/auxv.h and sys/sysctl.h.",
+   "functions": [
+    {
+     "name": "gethostname",
+     "overloads": [
+      {
+       "signature": "def gethostname[T: AnyType, //](name: MutPointer[T], len: UInt) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sysconf",
+     "overloads": [
+      {
+       "signature": "def sysconf(name: Int32) -> c_long"
+      }
+     ]
+    },
+    {
+     "name": "getauxval",
+     "overloads": [
+      {
+       "signature": "def getauxval(type: Scalar[_c_long_dtype[True]()]) -> c_ulong",
+       "summary": "`getauxval(3)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "sysctlbyname",
+     "overloads": [
+      {
+       "signature": "def sysctlbyname[T: AnyType, S: AnyType, //](name: CStringSpan, old: MutPointer[T], old_size: MutPointer[S]) -> c_int",
+       "summary": "`sysctlbyname(3)`, macOS only: reads a value. `old_size` is a `size_t`: the room in `old`, then the size written. `old` can't be NULL here: the standard library declares a plain pointer."
+      }
+     ]
+    },
+    {
+     "name": "uname",
+     "overloads": [
+      {
+       "signature": "def uname[T: AnyType, //](name: MutPointer[T]) -> c_int",
+       "summary": "`uname(2)`. `name` is a `struct utsname`: 6 fields of 65 bytes on Linux, and 5 of 256 on macOS."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "libc.termios",
+   "summary": "Terminal settings: termios.h.",
+   "functions": [
+    {
+     "name": "tcgetattr",
+     "overloads": [
+      {
+       "signature": "def tcgetattr[T: AnyType, //](fd: Int32, termios: MutPointer[T]) -> c_int",
+       "summary": "`tcgetattr(3)`. `termios` is a `struct termios`: 60 bytes on Linux, 72 on macOS."
+      }
+     ]
+    },
+    {
+     "name": "tcsetattr",
+     "overloads": [
+      {
+       "signature": "def tcsetattr[T: AnyType, //](fd: Int32, actions: Int32, termios: ImmPointer[T]) -> c_int",
+       "summary": "`tcsetattr(3)`. `actions` says when: 0, `TCSANOW`, is at once."
+      }
+     ]
     }
    ]
   },
   {
    "path": "libc.time",
-   "summary": "Clocks and sleeping: time.h and unistd.h.",
+   "summary": "Clocks and sleeping: time.h, sys/time.h and unistd.h.",
    "functions": [
     {
      "name": "clock_gettime",
@@ -1419,6 +2140,27 @@
        "summary": "`time(2)`: the seconds since 1970."
       }
      ]
+    },
+    {
+     "name": "clock_gettime_nsec_np",
+     "overloads": [
+      {
+       "signature": "def clock_gettime_nsec_np(clock: Int32) -> UInt64",
+       "summary": "`clock_gettime_nsec_np(3)`, macOS only: a clock, in nanoseconds."
+      }
+     ]
+    },
+    {
+     "name": "setitimer",
+     "overloads": [
+      {
+       "signature": "def setitimer[T: AnyType, //](which: Int32, new: ImmPointer[T]) -> c_int",
+       "summary": "`setitimer(2)`, without the previous setting. `new` is a `struct itimerval`: the interval, then the first expiry, each 16 bytes of seconds and microseconds."
+      },
+      {
+       "signature": "def setitimer[T: AnyType, O: AnyType, //](which: Int32, new: ImmPointer[T], old: MutPointer[O]) -> c_int"
+      }
+     ]
     }
    ]
   },
@@ -1438,6 +2180,11 @@
      "name": "nfds_t",
      "value": "Scalar[platform_map[Optional(String(\"nfds_t\")), linux=Optional(_c_long_dtype[True]()), macos=Optional(DType.uint32)]()]",
      "summary": "64 bits on Linux and 32 on macOS."
+    },
+    {
+     "name": "pthread_key_t",
+     "value": "Scalar[platform_map[Optional(String(\"pthread_key_t\")), linux=Optional(DType.uint32), macos=Optional(_c_long_dtype[True]())]()]",
+     "summary": "32 bits on Linux and 64 on macOS."
     },
     {
      "name": "pthread_t",
