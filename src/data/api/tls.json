@@ -1,7 +1,7 @@
 {
  "tin": "tls",
- "version": "0.1.1",
- "rev": "9e6be7ed805adfa5582be270ca9e3bf4afd1268f",
+ "version": "0.2.0",
+ "rev": "b89c2eb2a819f11dfeb791db0a82cfa0de8cc116",
  "package": "tls",
  "path": "src/tls",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -227,7 +227,7 @@
      "name": "TlsSession",
      "signature": "struct TlsSession",
      "summary": "One TLS connection, over a file descriptor or over bytes in memory.",
-     "description": "The session does no waiting, so it fits any event loop, thread or blocking\nsocket. Each call either makes progress or returns `TLS_WANT_READ` or\n`TLS_WANT_WRITE`; do what it asks, then make the same call again.\n\n- **File descriptor** (`fd=`): OpenSSL reads and writes the socket. The\n  session borrows the descriptor and never closes it. Call\n  `ignore_sigpipe` when your program starts: without it, a peer that goes\n  away can end the program, during a read as well as a write.\n- **Memory** (no `fd`): you move the bytes. Pass what you receive to\n  `feed`, and send what `take_output` returns after every call, including\n  calls that raise, because the alert that tells the peer why is in there.\n\nOpenSSL can hold decrypted bytes that the descriptor no longer reports as\nreadable, so call `read` until it returns `TLS_WANT_READ` before waiting.\n\nUse a session from one thread at a time.",
+     "description": "The session does no waiting, so it fits any event loop, thread or blocking\nsocket. Each call either makes progress or returns `TLS_WANT_READ` or\n`TLS_WANT_WRITE`; do what it asks, then make the same call again.\n\n- **File descriptor** (`fd=`): the session reads and writes the socket. It\n  borrows the descriptor and never closes it. A peer that goes away is an\n  error, never a `SIGPIPE`; on macOS that sets `SO_NOSIGPIPE` on the\n  socket.\n- **Memory** (no `fd`): you move the bytes. Pass what you receive to\n  `feed`, and send what `take_output` returns after every call, including\n  calls that raise, because the alert that tells the peer why is in there.\n\nThe session can hold bytes that the descriptor no longer reports as\nreadable, so call `read` until it returns `TLS_WANT_READ` before waiting.\n\nUse a session from one thread at a time.",
      "traits": [
       "Movable"
      ],
@@ -383,18 +383,6 @@
          "summary": "The DNS name the client asked for (SNI); \"\" if it sent none."
         }
        ]
-      }
-     ]
-    }
-   ],
-   "functions": [
-    {
-     "name": "ignore_sigpipe",
-     "overloads": [
-      {
-       "signature": "def ignore_sigpipe()",
-       "summary": "Make writing to a closed socket an error instead of a fatal signal.",
-       "description": "OpenSSL writes to sockets with `write(2)`, which sends the process\n`SIGPIPE` when the peer is gone, and that ends it by default. This changes\nthe setting for the whole process, so it is yours to call, once, at the\nstart. Sessions that work in memory don't need it."
       }
      ]
     }
