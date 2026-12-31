@@ -1,5 +1,5 @@
 ---
-checked: 0.1.0
+checked: 0.1.1
 ---
 
 ## What it's for
@@ -25,7 +25,7 @@ It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly M
 Mojo's standard library has no sockets, so the example program opens one through libc. Fetch it and run it in your project:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.1.0/examples/https_get.mojo
+curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.1.1/examples/https_get.mojo
 pixi run mojo run https_get.mojo example.com
 ```
 
@@ -109,9 +109,7 @@ All settings are keyword arguments. The [API reference](/s/tls/api) has the deta
 
 ## With other C bindings
 
-In a Mojo program, each C function can be declared only one way: two libraries that declare the same one differently don't build together ([libc](/s/libc) explains it). tls keeps out of the way. It finds OpenSSL's functions when the program runs and calls them through pointers, so it declares none of them, and it builds together with [evloop](/s/evloop) and its OpenSSL binding.
-
-The one exception in 0.1.0 is `signal`, which `ignore_sigpipe()` declares differently from libc. A program that calls both `ignore_sigpipe()` and `libc.signal` fails with `existing function with conflicting signature`. Using the two libraries together is fine otherwise.
+In a Mojo program, each C function can be declared only one way: two libraries that declare the same one differently don't build together ([libc](/s/libc) explains it). tls keeps out of the way. It finds OpenSSL's functions when the program runs and calls them through pointers, so it declares none of them, and it builds together with [evloop](/s/evloop) and its OpenSSL binding. The one C function it does declare is `signal`, the way libc does. In 0.1.0 that differed, so a program that also calls `libc.signal` needs 0.1.1.
 
 ## Limits
 
