@@ -557,10 +557,10 @@ export const tins: Tin[] = [
     short: "TLS 1.2 and 1.3 · OpenSSL",
     pkg: "tls",
     repo: "https://github.com/magmalake/tls.mojo",
-    version: "0.1.1",
+    version: "0.2.0",
     mojo: "1.3.0",
     status: "forge",
-    forge: { pkg: "tls", version: "0.1.1", mojo: "1.3.0" },
+    forge: { pkg: "tls", version: "0.2.0", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "TLS 1.2 and 1.3 for Mojo, client and server, over the OpenSSL library, on a socket you already have or on bytes in memory. No C to build and no async runtime.",
@@ -569,7 +569,7 @@ export const tins: Tin[] = [
       "The certificate and host name are checked by default",
       "Never waits by itself, so it fits an event loop, a thread or a blocking program",
       "ALPN, server names (SNI) and client certificates",
-      "A connection that is cut off is an error, not an end of file",
+      "A connection that is cut off is an error, not an end of file or a fatal signal",
     ],
     notYet: [
       "An independent security review",

@@ -15,7 +15,7 @@ external_call["getpid", Int]()      # in another
 error: existing function with conflicting signature
 ```
 
-Mojo's compiler team treats this as [correct](https://github.com/modular/modular/issues/7506), so libraries have to agree. libc is one place for them to do it: each C function is declared once, and [threads](/s/threads), [evloop](/s/evloop), [memory-region](/s/memory-region), [postgres](/s/postgres), [objectstore](/s/objectstore) and [iceberg](/s/iceberg) call it instead of declaring their own.
+Mojo's compiler team treats this as [correct](https://github.com/modular/modular/issues/7506), so libraries have to agree. libc is one place for them to do it: each C function is declared once, and [threads](/s/threads), [evloop](/s/evloop), [memory-region](/s/memory-region), [postgres](/s/postgres), [tls](/s/tls), [objectstore](/s/objectstore) and [iceberg](/s/iceberg) call it instead of declaring their own.
 
 ## Install
 
