@@ -1,7 +1,7 @@
 {
  "tin": "objectstore",
- "version": "0.8.2",
- "rev": "c7107cfd3a240de2dc1d4b37a9fd25dd4e58817c",
+ "version": "0.8.3",
+ "rev": "fdee116a6ffa70ddff43c6542aa0fcf9e88f15c5",
  "package": "objectstore",
  "path": "src/objectstore",
  "mojo": "Mojo 1.3.0 (421b1046)",

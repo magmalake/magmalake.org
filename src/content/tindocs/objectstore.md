@@ -1,5 +1,5 @@
 ---
-checked: 0.8.2
+checked: 0.8.3
 ---
 
 ## What it's for
@@ -14,7 +14,7 @@ In a new project:
 objectstore
 ```
 
-Its HTTP client is [evloop](/s/evloop)'s, with TLS from conda-forge's OpenSSL 3; there is no C to build. OpenSSL is found in `$CONDA_PREFIX/lib`, next to the executable, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
+Its HTTP client is [evloop](/s/evloop)'s, with TLS from [tls](/s/tls) and conda-forge's OpenSSL 3; there is no C to build. OpenSSL is found in `$CONDA_PREFIX/lib`, next to the executable, in `../lib` from there, or through the binary's rpath, so a program built with `pixi run mojo build` also runs from a plain shell.
 
 ## Quick start
 

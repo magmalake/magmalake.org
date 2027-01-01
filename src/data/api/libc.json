@@ -1,17 +1,17 @@
 {
  "tin": "libc",
- "version": "0.1.4",
- "rev": "ac156292eb0c725b2d4d34356f98d31cdce30a61",
+ "version": "0.1.5",
+ "rev": "c26b08f030209f4fb63c60d1f0d7d05c32d7895d",
  "package": "libc",
  "path": "src/libc",
  "mojo": "Mojo 1.3.0 (421b1046)",
  "summary": "C library functions, each declared once.",
- "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes. New ones are only added, so a package\ncan depend on a range of versions.",
+ "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes, and stays in the module it was released\nin. New ones are only added, so a package can depend on a range of versions: a\ncompiled package refers to a function by its module, and the compiler crashes if\nit isn't defined there (`tests/layout.sh`).",
  "modules": [
   {
    "path": "libc",
    "summary": "C library functions, each declared once.",
-   "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes. New ones are only added, so a package\ncan depend on a range of versions."
+   "description": "Mojo accepts one signature per C symbol in a program. Two libraries that both\ndeclare `send`, one passing the buffer as a pointer and the other as an `Int`\naddress, can't be used together: the build stops with \"existing function with\nconflicting signature\". Libraries that call these functions instead share one\ndeclaration, so they can.\n\nThe functions are thin: the C arguments and the C return value, no error\nhandling and no retries. Buffers are pointers to any type.\n\nHow each declaration was chosen:\n\n1. If Mojo's standard library declares the function, the same way it does.\n   `tests/test_std.mojo` builds a program that uses both.\n2. Otherwise the C header: an address is a pointer, never an `Int`; one that\n   callers pass as NULL is an `Optional`; and a variadic function says so.\n\nA released declaration never changes, and stays in the module it was released\nin. New ones are only added, so a package can depend on a range of versions: a\ncompiled package refers to a function by its module, and the compiler crashes if\nit isn't defined there (`tests/layout.sh`)."
   },
   {
    "path": "libc.dirent",
@@ -55,19 +55,6 @@
    "path": "libc.dlfcn",
    "summary": "Loaded libraries: dlfcn.h.",
    "functions": [
-    {
-     "name": "dlsym",
-     "overloads": [
-      {
-       "signature": "def dlsym[o: MutOrigin, //](handle: Optional[Pointer[NoneType, o]], name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
-       "summary": "`dlsym(3)`. `None` is NULL."
-      },
-      {
-       "signature": "def dlsym(name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
-       "summary": "`dlsym(3)` in the default scope, `RTLD_DEFAULT`: the program and the libraries it loaded."
-      }
-     ]
-    },
     {
      "name": "dladdr",
      "overloads": [
@@ -1023,6 +1010,108 @@
        "summary": "`prctl(2)`, Linux only. Variadic after `option`: `c_ulong`s or pointers."
       }
      ]
+    },
+    {
+     "name": "dlsym",
+     "overloads": [
+      {
+       "signature": "def dlsym[o: MutOrigin, //](handle: Optional[Pointer[NoneType, o]], name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)`. `None` is NULL."
+      },
+      {
+       "signature": "def dlsym(name: CStringSpan) -> Optional[Pointer[NoneType, MutUnsafeUntrackedOrigin]]",
+       "summary": "`dlsym(3)` in the default scope, `RTLD_DEFAULT`: the program and the libraries it loaded."
+      }
+     ]
+    },
+    {
+     "name": "sched_getaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_getaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: MutPointer[T]) -> c_int",
+       "summary": "`sched_getaffinity(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "sched_setaffinity",
+     "overloads": [
+      {
+       "signature": "def sched_setaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: ImmPointer[T]) -> c_int",
+       "summary": "`sched_setaffinity(2)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "setenv",
+     "overloads": [
+      {
+       "signature": "def setenv(name: CStringSpan, value: CStringSpan, overwrite: Int32) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "strtod",
+     "overloads": [
+      {
+       "signature": "def strtod(text: CStringSpan) -> Float64",
+       "summary": "`strtod(3)`, without where the number ended."
+      },
+      {
+       "signature": "def strtod[E: AnyType, //](text: CStringSpan, end: MutPointer[E]) -> Float64",
+       "summary": "`strtod(3)`. `end` receives the address after the number."
+      }
+     ]
+    },
+    {
+     "name": "system",
+     "overloads": [
+      {
+       "signature": "def system(command: CStringSpan) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "strerror",
+     "overloads": [
+      {
+       "signature": "def strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
+      }
+     ]
+    },
+    {
+     "name": "getauxval",
+     "overloads": [
+      {
+       "signature": "def getauxval(type: Scalar[_c_long_dtype[True]()]) -> c_ulong",
+       "summary": "`getauxval(3)`, Linux only."
+      }
+     ]
+    },
+    {
+     "name": "gethostname",
+     "overloads": [
+      {
+       "signature": "def gethostname[T: AnyType, //](name: MutPointer[T], len: UInt) -> c_int"
+      }
+     ]
+    },
+    {
+     "name": "sysconf",
+     "overloads": [
+      {
+       "signature": "def sysconf(name: Int32) -> c_long"
+      }
+     ]
+    },
+    {
+     "name": "sysctlbyname",
+     "overloads": [
+      {
+       "signature": "def sysctlbyname[T: AnyType, S: AnyType, //](name: CStringSpan, old: MutPointer[T], old_size: MutPointer[S]) -> c_int",
+       "summary": "`sysctlbyname(3)`, macOS only: reads a value. `old_size` is a `size_t`: the room in `old`, then the size written. `old` can't be NULL here: the standard library declares a plain pointer."
+      }
+     ]
     }
    ]
   },
@@ -1299,6 +1388,14 @@
        "signature": "def pthread_set_qos_class_self_np(qos: UInt32, priority: Int32) -> c_int"
       }
      ]
+    },
+    {
+     "name": "sched_yield",
+     "overloads": [
+      {
+       "signature": "def sched_yield() -> c_int"
+      }
+     ]
     }
    ]
   },
@@ -1337,35 +1434,7 @@
   },
   {
    "path": "libc.sched",
-   "summary": "Scheduling: sched.h.",
-   "functions": [
-    {
-     "name": "sched_yield",
-     "overloads": [
-      {
-       "signature": "def sched_yield() -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "sched_getaffinity",
-     "overloads": [
-      {
-       "signature": "def sched_getaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: MutPointer[T]) -> c_int",
-       "summary": "`sched_getaffinity(2)`, Linux only."
-      }
-     ]
-    },
-    {
-     "name": "sched_setaffinity",
-     "overloads": [
-      {
-       "signature": "def sched_setaffinity[T: AnyType, //](pid: Int32, size: UInt, cpus: ImmPointer[T]) -> c_int",
-       "summary": "`sched_setaffinity(2)`, Linux only."
-      }
-     ]
-    }
-   ]
+   "summary": "Scheduling: sched.h."
   },
   {
    "path": "libc.semaphore",
@@ -1893,35 +1962,6 @@
      ]
     },
     {
-     "name": "setenv",
-     "overloads": [
-      {
-       "signature": "def setenv(name: CStringSpan, value: CStringSpan, overwrite: Int32) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "system",
-     "overloads": [
-      {
-       "signature": "def system(command: CStringSpan) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "strtod",
-     "overloads": [
-      {
-       "signature": "def strtod(text: CStringSpan) -> Float64",
-       "summary": "`strtod(3)`, without where the number ended."
-      },
-      {
-       "signature": "def strtod[E: AnyType, //](text: CStringSpan, end: MutPointer[E]) -> Float64",
-       "summary": "`strtod(3)`. `end` receives the address after the number."
-      }
-     ]
-    },
-    {
      "name": "malloc",
      "overloads": [
       {
@@ -1974,14 +2014,6 @@
    "description": "The bytes functions take lengths in bytes, not elements.",
    "functions": [
     {
-     "name": "strerror",
-     "overloads": [
-      {
-       "signature": "def strerror(code: Int32) -> ImmPointer[Scalar[_c_char_dtype()], ImmUnsafeUntrackedOrigin]"
-      }
-     ]
-    },
-    {
      "name": "strlen",
      "overloads": [
       {
@@ -2030,40 +2062,6 @@
    "path": "libc.system",
    "summary": "The machine and its settings: unistd.h, sys/utsname.h, sys/auxv.h and sys/sysctl.h.",
    "functions": [
-    {
-     "name": "gethostname",
-     "overloads": [
-      {
-       "signature": "def gethostname[T: AnyType, //](name: MutPointer[T], len: UInt) -> c_int"
-      }
-     ]
-    },
-    {
-     "name": "sysconf",
-     "overloads": [
-      {
-       "signature": "def sysconf(name: Int32) -> c_long"
-      }
-     ]
-    },
-    {
-     "name": "getauxval",
-     "overloads": [
-      {
-       "signature": "def getauxval(type: Scalar[_c_long_dtype[True]()]) -> c_ulong",
-       "summary": "`getauxval(3)`, Linux only."
-      }
-     ]
-    },
-    {
-     "name": "sysctlbyname",
-     "overloads": [
-      {
-       "signature": "def sysctlbyname[T: AnyType, S: AnyType, //](name: CStringSpan, old: MutPointer[T], old_size: MutPointer[S]) -> c_int",
-       "summary": "`sysctlbyname(3)`, macOS only: reads a value. `old_size` is a `size_t`: the room in `old`, then the size written. `old` can't be NULL here: the standard library declares a plain pointer."
-      }
-     ]
-    },
     {
      "name": "uname",
      "overloads": [

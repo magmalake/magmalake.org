@@ -1,5 +1,5 @@
 ---
-checked: 0.18.3
+checked: 0.18.4
 ---
 
 ## What it's for
@@ -14,7 +14,7 @@ In a new project:
 iceberg
 ```
 
-It sits at the top of the stack, so it brings eighteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
+It sits at the top of the stack, so it brings nineteen other Mojo packages, and OpenSSL, libpq, SQLite and libbrotlienc from conda-forge. A binary built in the environment finds those without `CONDA_PREFIX`.
 
 ## Quick start
 
@@ -140,7 +140,7 @@ It also fixes these, which matter if you are on 0.16.0 or earlier:
 
 ## New in 0.18
 
-- **No libcurl.** Requests go through [evloop](/s/evloop) and OpenSSL, so there is no C to build. HTTP proxies (`https_proxy` and the like) no longer have any effect.
+- **No libcurl.** Requests go through [evloop](/s/evloop), [tls](/s/tls) and OpenSSL, so there is no C to build. HTTP proxies (`https_proxy` and the like) no longer have any effect.
 - **It depends on [parquet](/s/parquet) alone** for every codec.
 - **Fixed in 0.18.1:** a process forked after a request no longer shares its parent's connections, which could mix up their responses.
 - **C functions are declared in [libc](/s/libc)** from 0.18.2. If your program declares the same ones itself, such as `send` or `open`, use `libc` for them too: Mojo accepts one signature per C function in a program.

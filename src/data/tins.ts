@@ -114,7 +114,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/iceberg.mojo",
     version: "0.17.2",
     mojo: "1.3.0",
-    forge: { pkg: "iceberg", version: "0.18.3", mojo: "1.3.0", with: ["avro", "brotli", "lz4", "snappy", "sqlite", "thrift"] },
+    forge: { pkg: "iceberg", version: "0.18.4", mojo: "1.3.0", with: ["avro", "brotli", "lz4", "snappy", "sqlite", "thrift"] },
     tier: "table",
     what:
       "Native Apache Iceberg. Read a table's metadata.json, pick a snapshot, decode its manifests, plan a scan and read the rows — then create, append, delete, overwrite and expire. No JVM, no Python, no Rust in the path.",
@@ -204,7 +204,7 @@ export const tins: Tin[] = [
     repo: "https://github.com/magmalake/objectstore.mojo",
     version: "0.7.3",
     mojo: "1.3.0",
-    forge: { pkg: "objectstore", version: "0.8.2", mojo: "1.3.0" },
+    forge: { pkg: "objectstore", version: "0.8.3", mojo: "1.3.0" },
     tier: "storage",
     what:
       "Storage and HTTP for Iceberg tables: a FileIO abstraction over local files, HTTP(S) range reads and S3, with the pooled HTTP transport the rest of the stack was missing.",
@@ -509,10 +509,10 @@ export const tins: Tin[] = [
     short: "C functions, each declared once",
     pkg: "libc",
     repo: "https://github.com/magmalake/libc.mojo",
-    version: "0.1.4",
+    version: "0.1.5",
     mojo: "1.3.0",
     status: "forge",
-    forge: { pkg: "libc", version: "0.1.4", mojo: "1.3.0", source: true },
+    forge: { pkg: "libc", version: "0.1.5", mojo: "1.3.0", source: true },
     tier: "primitive",
     what:
       "C library functions for Mojo, each declared once, so that packages which call the same C functions can be used in one program. Mojo accepts one signature per C symbol in a program, so two libraries that declare send differently don't build together.",
@@ -557,10 +557,10 @@ export const tins: Tin[] = [
     short: "TLS 1.2 and 1.3 · OpenSSL",
     pkg: "tls",
     repo: "https://github.com/magmalake/tls.mojo",
-    version: "0.2.2",
+    version: "0.2.3",
     mojo: "1.3.0",
     status: "forge",
-    forge: { pkg: "tls", version: "0.2.2", mojo: "1.3.0" },
+    forge: { pkg: "tls", version: "0.2.3", mojo: "1.3.0" },
     tier: "primitive",
     what:
       "TLS 1.2 and 1.3 for Mojo, client and server, over the OpenSSL library, on a socket you already have or on bytes in memory. No C to build and no async runtime.",

@@ -1,5 +1,5 @@
 ---
-checked: 0.1.4
+checked: 0.1.5
 ---
 
 ## What it's for
@@ -43,7 +43,7 @@ The functions take the C arguments and return the C result. There is no error ha
 
 ## What's in it
 
-About 225 functions, in modules named mostly after their C headers. They are all importable from `libc` itself, as `libc.getenv` or `libc.stat`. Version 0.1.4 added about 70, so that it has the C library functions that packages on [Mojo Forge](https://forge.mojolang.org) call: `malloc` and `free`, `memcpy`, random bytes, `stat`, directories, `pread`, semaphores, thread keys, terminal settings and others.
+About 225 functions, in modules named mostly after their C headers. A few are defined elsewhere, such as `strerror` in `libc.process`, because a released function stays in its module; `from libc.string import strerror` works too. They are all importable from `libc` itself, as `libc.getenv` or `libc.stat`. Version 0.1.4 added about 70, so that it has the C library functions that packages on [Mojo Forge](https://forge.mojolang.org) call: `malloc` and `free`, `memcpy`, random bytes, `stat`, directories, `pread`, semaphores, thread keys, terminal settings and others.
 
 Mojo's standard library has its own versions of some of these, and they are often easier to use: `std.os.mkdir` raises an error where `libc.mkdir` returns -1. Use `libc` when you need the plain C call.
 
@@ -52,7 +52,7 @@ Mojo's standard library has its own versions of some of these, and they are ofte
 1. **The standard library's**, if it has one. A test builds a program with both, on Linux and macOS.
 2. **Otherwise the C header's.** An address is a pointer, never an `Int`. One that callers pass as NULL is an `Optional`. A variadic function such as `ioctl` says so with `num_fixed_args`.
 
-A released declaration never changes; new ones are only added.
+A released declaration never changes, and stays in the module it was released in; new ones are only added. Compiled packages depend on that: 0.1.4 moved 12 functions, and the compiler crashed on packages built with 0.1.3. If you have 0.1.4, update to 0.1.5 with `pixi update libc`.
 
 ## Matching it without depending on it
 

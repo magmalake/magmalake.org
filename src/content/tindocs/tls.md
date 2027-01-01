@@ -1,5 +1,5 @@
 ---
-checked: 0.2.2
+checked: 0.2.3
 ---
 
 ## What it's for
@@ -25,7 +25,7 @@ It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly M
 Mojo's standard library has no sockets, so the example program opens one through [libc](/s/libc). Fetch it and run it in your project:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.2.2/examples/https_get.mojo
+curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.2.3/examples/https_get.mojo
 pixi run mojo run https_get.mojo example.com
 ```
 
@@ -104,6 +104,7 @@ All settings are keyword arguments. The [API reference](/s/tls/api) has the deta
 - **A connection that is cut off is an error**, not an end of file, so a shortened reply can't pass for a whole one. Some servers skip TLS's closing message: `allow_truncation=True` accepts that, if your protocol has its own way to tell, such as `Content-Length`.
 - **Sockets:** `fd` must be a socket, and the session never closes it. A peer that has gone away is an error, never a `SIGPIPE` that ends the program. On macOS the session sets `SO_NOSIGPIPE` on the socket for that.
 - **Reading ahead:** a session takes what the socket has, usually up to 16.5 KB at a time and up to 66 KB during a large transfer. Don't read from the socket yourself while a session uses it.
+- **Finding OpenSSL:** it is loaded from `$CONDA_PREFIX/lib`, next to the program, `../lib` from there, or where the dynamic linker looks, in that order. To ship a program outside its environment, put `libssl` and `libcrypto` next to it.
 - **Threads:** connectors and acceptors can be shared. Use a session from one thread at a time.
 
 ## With other C bindings
