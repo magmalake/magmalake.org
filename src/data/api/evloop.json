@@ -1,7 +1,7 @@
 {
  "tin": "evloop",
- "version": "0.2.1",
- "rev": "0d42ec6e4e5da67f4e0e96eb18d0ebeee3401430",
+ "version": "0.3.0",
+ "rev": "010fb4b197ec1dc5d1ed284f251ca24c0357f994",
  "package": "evloop",
  "path": "src/evloop",
  "mojo": "Mojo 1.3.0 (421b1046)",
@@ -1212,17 +1212,17 @@
   },
   {
    "path": "evloop.tls",
-   "summary": "Non-blocking TLS over OpenSSL 3, loaded with `dlopen`: no C shim.",
-   "description": "flare reaches OpenSSL through its own C++ wrapper (`tls/ffi/openssl_wrapper.cpp`,\nbuilt into `libflare_tls`). Every call a TLS client makes is a plain C function\nwith fixed arguments, though, and the macros among them (`SSL_set_tlsext_host_name`,\n`SSL_CTX_set_min_proto_version`, `SSL_set_mode`) are `SSL_ctrl`/`SSL_CTX_ctrl`\nunderneath. So this module loads conda-forge's `libssl`/`libcrypto` the way\npostgres.mojo loads libpq: `open_library`, then function pointers. A function\npointer is not an `external_call` declaration, so nothing here can collide\nwith another library's signature for the same symbol.\n\nVerification is on by default: the peer's chain against the system or conda\nCA bundle (OpenSSL's default paths, which honour `SSL_CERT_FILE` and\n`SSL_CERT_DIR`), and its name against the host connected to (`SSL_set1_host`,\nor the IP for an address literal). TLS 1.2 is the floor.\n\nReading: OpenSSL can hold decrypted bytes the kernel no longer reports as\nreadable, so read until `try_read` says it would block before waiting on the\nfd again (every future in evloop does).",
+   "summary": "Non-blocking TLS on the executor, over the `tls` package.",
+   "description": "[tls.mojo](https://github.com/magmalake/tls.mojo) calls OpenSSL and moves the\nbytes; this module ties a session to a `TcpStream` and turns what it waits for\ninto a `Poll`.\n\nVerification is on by default: the peer's chain against the system or conda\nCA bundle (OpenSSL's default paths, which honour `SSL_CERT_FILE` and\n`SSL_CERT_DIR`), and its name (or IP address) against the host connected to.\nTLS 1.2 is the floor.\n\nReading: a session can hold bytes the kernel no longer reports as readable, so\nread until `try_read` says it would block before waiting on the fd again\n(every future in evloop does).",
    "aliases": [
     {
      "name": "TLS_WANT_READ",
-     "value": "Int(-1)",
+     "value": "TLS_WANT_READ",
      "summary": "`try_read`/`try_write`/`handshake_step`: wait for the fd to be readable."
     },
     {
      "name": "TLS_WANT_WRITE",
-     "value": "Int(-2)",
+     "value": "TLS_WANT_WRITE",
      "summary": "`try_read`/`try_write`/`handshake_step`: wait for the fd to be writable."
     }
    ],
@@ -1231,10 +1231,17 @@
      "name": "TlsConnector",
      "signature": "struct TlsConnector",
      "summary": "Client-side TLS settings, shared (cheaply copied) by every connection made with it.",
+     "description": "For ALPN, a client certificate or TLS 1.3 only, make a `tls.TlsConnector`\nand pass that. Set its `allow_truncation` to talk to HTTP servers that\nclose without TLS's closing message, as the constructor below does.",
      "traits": [
       "Copyable",
       "ImplicitlyCopyable",
       "Movable"
+     ],
+     "fields": [
+      {
+       "name": "settings",
+       "type": "TlsConnector"
+      }
      ],
      "functions": [
       {
@@ -1243,7 +1250,7 @@
         {
          "signature": "def __init__(out self, ca_file: String = \"\", verify: Bool = True)",
          "summary": "Verify against `ca_file` when given, else OpenSSL's default CA paths (the conda bundle, `SSL_CERT_FILE`, `SSL_CERT_DIR`).",
-         "description": "`verify=False` turns off chain and name checks: for tests only."
+         "description": "`verify=False` turns off chain and name checks: for tests only.\n\nA peer that closes without TLS's closing message reads as EOF; HTTP's\nown framing (`Content-Length`, chunked) catches a truncated body."
         }
        ]
       }
@@ -1253,10 +1260,17 @@
      "name": "TlsAcceptor",
      "signature": "struct TlsAcceptor",
      "summary": "Server-side TLS settings: a certificate chain and its key (PEM files).",
+     "description": "For ALPN or client certificates, make a `tls.TlsAcceptor` and pass that.",
      "traits": [
       "Copyable",
       "ImplicitlyCopyable",
       "Movable"
+     ],
+     "fields": [
+      {
+       "name": "settings",
+       "type": "TlsAcceptor"
+      }
      ],
      "functions": [
       {
@@ -1281,17 +1295,13 @@
        "name": "__init__",
        "overloads": [
         {
-         "signature": "def __init__(out self, var tcp: TcpStream, ctx: ArcPointer[_Ctx], host: String)",
-         "summary": "Start a session; drive it with `handshake_step` (or `TlsConnect`).",
-         "description": "For a client, `host` is the name sent as SNI and checked against the\ncertificate (an IP literal is checked as an IP, and sent no SNI)."
-        }
-       ]
-      },
-      {
-       "name": "__deinit__",
-       "overloads": [
+         "signature": "def __init__(out self, var tcp: TcpStream, connector: TlsConnector, host: String)",
+         "summary": "Start a client session; drive it with `handshake_step` (or `TlsConnect`).",
+         "description": "`host` is the name sent as SNI and checked against the certificate (an\nIP literal is checked as an IP, and sent no SNI)."
+        },
         {
-         "signature": "def __deinit__(deinit self)"
+         "signature": "def __init__(out self, var tcp: TcpStream, acceptor: TlsAcceptor)",
+         "summary": "Start a server session; drive it with `handshake_step` (or `TlsAccept`)."
         }
        ]
       },
@@ -1308,6 +1318,15 @@
        "overloads": [
         {
          "signature": "def tcp(self) -> ref[self._tcp] TcpStream"
+        }
+       ]
+      },
+      {
+       "name": "session",
+       "overloads": [
+        {
+         "signature": "def session(self) -> ref[self._session] TlsSession",
+         "summary": "For what was negotiated: `alpn()`, `version()`, `server_name()`."
         }
        ]
       },
@@ -1342,7 +1361,7 @@
        "overloads": [
         {
          "signature": "def try_write(mut self, data: Span[UInt8]) -> Int",
-         "summary": "Bytes written (> 0), or `TLS_WANT_READ`/`TLS_WANT_WRITE`."
+         "summary": "Bytes written (> 0), or `TLS_WANT_READ`/`TLS_WANT_WRITE`: then call again with the same bytes."
         }
        ]
       }

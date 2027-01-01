@@ -1,12 +1,12 @@
 ---
-checked: 0.2.0
+checked: 0.2.3
 ---
 
 ## What it's for
 
 tls encrypts a connection with TLS 1.2 or 1.3, as a client or a server. It calls the OpenSSL library directly from Mojo: there is no C or C++ layer to build, and no async runtime to adopt. A session works on a socket you already have, or on bytes in memory, so it fits an event loop, a thread or a plain blocking program.
 
-It doesn't open sockets or speak HTTP. For futures, TCP and an HTTP/1.1 client with TLS built in, use [evloop](/s/evloop), which has its own OpenSSL binding.
+It doesn't open sockets or speak HTTP. For futures, TCP and an HTTP/1.1 client with TLS built in, use [evloop](/s/evloop), which is built on tls.
 
 **Before you rely on it:** this is a first version, and it has had no independent security review. It comes with no warranty, and its contributors accept no liability: see [Legal](https://github.com/magmalake/tls.mojo#legal). Report a vulnerability as [SECURITY.md](https://github.com/magmalake/tls.mojo/blob/main/SECURITY.md) says, not in a public issue.
 
@@ -25,7 +25,7 @@ It is prebuilt for macOS (Apple silicon) and Linux (x86-64), and needs exactly M
 Mojo's standard library has no sockets, so the example program opens one through [libc](/s/libc). Fetch it and run it in your project:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.2.0/examples/https_get.mojo
+curl -fsSLO https://raw.githubusercontent.com/magmalake/tls.mojo/v0.2.3/examples/https_get.mojo
 pixi run mojo run https_get.mojo example.com
 ```
 
@@ -103,12 +103,13 @@ All settings are keyword arguments. The [API reference](/s/tls/api) has the deta
 - **TLS 1.2 is the minimum.** `min_version=TLS_1_3` raises it. Older versions can't be enabled.
 - **A connection that is cut off is an error**, not an end of file, so a shortened reply can't pass for a whole one. Some servers skip TLS's closing message: `allow_truncation=True` accepts that, if your protocol has its own way to tell, such as `Content-Length`.
 - **Sockets:** `fd` must be a socket, and the session never closes it. A peer that has gone away is an error, never a `SIGPIPE` that ends the program. On macOS the session sets `SO_NOSIGPIPE` on the socket for that.
-- **Reading ahead:** a session takes what the socket has, up to 16.5 KB at a time. Don't read from the socket yourself while a session uses it.
+- **Reading ahead:** a session takes what the socket has, usually up to 16.5 KB at a time and up to 66 KB during a large transfer. Don't read from the socket yourself while a session uses it.
+- **Finding OpenSSL:** it is loaded from `$CONDA_PREFIX/lib`, next to the program, `../lib` from there, or where the dynamic linker looks, in that order. To ship a program outside its environment, put `libssl` and `libcrypto` next to it.
 - **Threads:** connectors and acceptors can be shared. Use a session from one thread at a time.
 
 ## With other C bindings
 
-In a Mojo program, each C function can be declared only one way: two libraries that declare the same one differently don't build together ([libc](/s/libc) explains it). tls keeps out of the way. It finds OpenSSL's functions when the program runs and calls them through pointers, so it declares none of them, and it builds together with [evloop](/s/evloop) and its OpenSSL binding. It calls the C socket functions through libc.
+In a Mojo program, each C function can be declared only one way: two libraries that declare the same one differently don't build together ([libc](/s/libc) explains it). tls keeps out of the way. It finds OpenSSL's functions when the program runs and calls them through pointers, so it declares none of them and can't clash with another OpenSSL binding. It calls the C socket functions through libc.
 
 ## Limits
 
