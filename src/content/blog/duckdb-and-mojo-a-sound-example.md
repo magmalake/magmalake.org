@@ -79,12 +79,14 @@ every clip in the dataset:
   ok  zcr          max |mojo - numpy| = 0.000e+00
 ```
 
-Exact on four of the five. The centroid is a ratio of two sums over 513 bins,
-and two correct implementations may add them in either order.
+Exact on four of the five on this machine. The centroid is a ratio of two sums
+over 513 bins, and two correct implementations may add them in either order. On
+some Linux machines the two dB figures also differ, by about 10^-14, because
+the two sides' `log10` can round the last bit differently.
 
 ## Throughput
 
-1152 clips, 74 MB of 16-bit PCM, M4, DuckDB 1.4.1. The same query and the same
+1152 clips, 74 MB of 16-bit PCM, M4, DuckDB 2.0.1. The same query and the same
 answer, four ways of getting the column — the extension, a DuckDB Python UDF
 handed whole pyarrow arrays, one handed a blob at a time, and fetching every
 blob into Python to loop there.
@@ -93,30 +95,32 @@ blob into Python to loop there.
 
 |  | 1 thread | 10 threads |
 | --- | --- | --- |
-| mojo | 67.6 ms | **13.8 ms** |
-| py-arrow | 90.7 ms | 45.5 ms |
-| py-native | 129.8 ms | 148.8 ms |
-| fetch+numpy | 93.8 ms | 51.7 ms |
+| mojo | 74.1 ms | **14.6 ms** |
+| py-arrow | 97.4 ms | 43.8 ms |
+| py-native | 94.7 ms | 42.7 ms |
+| fetch+numpy | 99.1 ms | 52.5 ms |
 
 `centroid_hz`, sixty-odd Fourier transforms per clip:
 
 |  | 1 thread | 10 threads |
 | --- | --- | --- |
-| mojo | 271.7 ms | **57.3 ms** |
-| py-arrow | 276.7 ms | 110.1 ms |
-| py-native | 318.6 ms | 195.5 ms |
-| fetch+numpy | 279.8 ms | 235.2 ms |
+| mojo | 281.0 ms | **54.3 ms** |
+| py-arrow | 266.8 ms | 95.3 ms |
+| py-native | 264.3 ms | 92.8 ms |
+| fetch+numpy | 269.9 ms | 222.7 ms |
+
+Each figure is the median of three runs of the benchmark.
 
 Two different results, and the difference between them is the useful part.
 
-**On one thread, the Fourier transform is a tie.** numpy's is pocketfft and it
-is excellent; parity is the honest ceiling for a hand-written transform, and
-parity is what this gets. The single-threaded gain is on `rms_db`, at 1.4×, and
-that gain is not arithmetic — it is 1152 blobs not becoming Python objects.
+**On one thread, numpy's Fourier transform is slightly faster.** It is pocketfft
+and it is excellent; the hand-written transform comes within about 6% of the
+best Python version. The single-threaded gain is on `rms_db`, at 1.3×, and that
+gain is not arithmetic — it is 1152 blobs not becoming Python objects.
 
 **With threads it is not close.** DuckDB evaluates a scalar function from every
-worker, and there is no interpreter state to serialise on: 4.9× across ten
-cores, against 2.5× for the best Python UDF. That ratio is the GIL, and
+worker, and there is no interpreter state to serialise on: about 5× across ten
+cores on both features, against 2.2× and 2.8× for the best Python UDF. That ratio is the GIL, and
 vectorising harder inside the UDF does not move it.
 
 So the claim is not that Mojo beats numpy at FFTs. It is that a kernel compiled
@@ -129,7 +133,7 @@ boundary once per row, and is written in something other than C++.
 | --- | --- | --- |
 | decode + four features | 331 lines | 64 lines |
 | leaning on | nothing | numpy, 24 MB |
-| shipped as | a 2.1 MB shared library | an interpreter and its site-packages |
+| shipped as | a 5.1 MB shared library, with the Iceberg reader | an interpreter and its site-packages |
 
 Five times the source but far fewer dependencies. Mojo does the work instead of
 delegating it: chunk-walking the RIFF container that Python's `wave` module
@@ -138,14 +142,19 @@ more code you own, and nothing to install beside the database.
 
 ## Limits
 
+The extension loads only in DuckDB 2.0.1. It uses DuckDB's V2 C API, through
+[duckdb.mojo](https://github.com/sbrunk/duckdb.mojo), and that API is not stable
+yet, so each build is tied to one DuckDB version.
+
 16-bit PCM WAVE only. Anything else is refused by name rather than guessed at,
 so a file this cannot read says what it is.
 
 Globs match one path component: `clips/*.wav`, not `clips/**/*.wav`. A union of
 two calls says the same thing out loud.
 
-The audio table function has neither projection nor filter pushdown, so it
-decodes every clip the pattern matches and lets DuckDB discard the rest. The
+The audio table function computes only the columns a query uses, but it has no
+filter pushdown, so it decodes every clip the pattern matches and lets DuckDB
+discard the rest. The
 scalar functions have no such problem — a `WHERE` that eliminates a row before
 the expression runs eliminates the decode with it.
 
@@ -156,6 +165,8 @@ is the whole thing: a generated dataset, eight queries in order, the numpy
 cross-check, and the benchmark above.
 
 ```sh
-pixi run build
-cd examples/soundlake && ./run.sh bench
+git clone https://github.com/magmalake/duckdb.extension
+cd duckdb.extension
+bash scripts/siblings.sh   # clones the Mojo libraries it compiles from beside it
+pixi run example bench
 ```
